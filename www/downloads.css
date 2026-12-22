@@ -1,0 +1,19 @@
+.srow{display:flex;gap:8px;align-items:stretch}
+.srow>button{flex:1;min-width:0}
+.dlb{flex:0 0 56px;display:flex;align-items:center;justify-content:center;background:#141416;border:1px solid #232326;border-bottom-width:3px;border-radius:14px;cursor:pointer}
+.dlb:active{transform:translateY(2px);border-bottom-width:1px}
+.dlb svg.i{width:22px;height:22px;stroke:url(#ag);stroke-width:2.3}
+.dlb.busy{opacity:.45;pointer-events:none}
+#dlp{position:fixed;inset:0;z-index:10001;overflow-y:auto;background:#050506;color:#fff;padding:env(safe-area-inset-top,0px) 16px calc(24px + env(safe-area-inset-bottom,0px))}
+html body #dlp>header.dlh{position:static;height:auto!important;flex-direction:row!important;justify-content:flex-start!important;display:flex!important;align-items:center;gap:14px;padding:16px 4px;background:none!important}
+#dlp header button{background:none;border:0;padding:4px;color:#fff}
+#dlp header h2{margin:0;font-size:22px}
+.dll{display:flex;flex-direction:column;gap:12px;text-align:center}
+.dlc{text-align:right;background:#141416;border:1px solid #232326;border-bottom-width:3px;border-radius:22px;padding:14px 16px}
+.dlc b,.dlc small{display:block}
+.dlc small{color:#8a8a92;margin:4px 0 8px}
+.dlc i{display:block;height:5px;border-radius:5px;background:linear-gradient(to left,var(--a1) var(--p),#232326 var(--p))}
+.dlc div{display:flex;gap:10px;margin-top:10px}
+.dlc button{flex:1;border-radius:14px}
+#offline button.dlo{background:none;border:0;color:#a09fb5;text-decoration:underline}
+html body #dlp>header.dlh{padding:18px 4px!important}

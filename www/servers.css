@@ -1,0 +1,150 @@
+/* الحلقات ككروت + صفحة السيرفرات */
+#view .eps{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important}
+#view .eps button{position:relative;height:auto!important;aspect-ratio:16/11;overflow:hidden;border-radius:14px!important;padding:0 14px 12px!important;display:flex;align-items:flex-end;justify-content:flex-start;gap:6px;direction:rtl;font-size:22px;color:#fff;isolation:isolate;
+  background:linear-gradient(to top,#000e,#0002 70%),var(--epimg,none) center 25%/cover,#17171c!important}
+#view .eps button::before{content:"الحلقة";font-size:15px}
+#view .eps button::after{content:"▶";position:absolute;top:10px;left:10px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#000a;font-size:12px}
+#view .eps button.seen::after{content:"✓";background:var(--a1)}
+#view .eps button.miss{filter:grayscale(1);opacity:.45}
+#view .eps button.miss::after{content:"—"}
+#view .eps button.up::after{content:"قريباً";width:auto;padding:0 10px;border-radius:15px}
+#svp{position:fixed;inset:0;z-index:45;background:#07060c;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+#svp header{all:unset;display:flex;direction:rtl;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #ffffff18}
+#svp header button{width:42px;height:42px;border-radius:12px;border:0;background:#17171c;color:#fff;font-size:22px}
+#svp header b{font-size:17px;color:#fff}
+#svp header small{display:block;color:#999;font-weight:400}
+#svp #out{flex:1;overflow:auto;padding:16px;direction:rtl}
+#svp .streams{display:flex;flex-direction:column;gap:10px;margin:0 auto}
+#svp .streams button{min-height:56px;height:auto;text-align:start;border-radius:14px;width:100%}
+
+/* صفحة التفاصيل بستايل تطبيق */
+body:has(#view .hero img.dp) .wrap>header,body:has(#view .hero img.dp) header:not(#svp header){display:none!important}
+#view .hero:has(img.dp){position:relative;display:flex!important;flex-direction:column;align-items:center;justify-content:flex-start;gap:14px;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:calc(64px + env(safe-area-inset-top,0px)) 16px 8px!important;border:0!important;border-radius:0!important;overflow:hidden!important;background-size:cover!important;background-position:center top!important;isolation:isolate;text-align:center}
+#view .hero:has(img.dp)::before{content:"";position:absolute;inset:0;z-index:-1!important;background:linear-gradient(to bottom,#07060c80,#07060ccc 45%,#07060c)!important;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
+#view .hero:has(img.dp)::after{display:none!important}
+#view .hero img.dp{position:static!important;width:52%!important;max-width:220px;aspect-ratio:2/3;height:auto!important;object-fit:cover;border-radius:18px!important;box-shadow:0 18px 40px #000c;margin:0!important}
+#view .hero img.dp+div{width:100%!important;max-width:none!important;min-width:0;padding:0!important;margin:0!important;text-align:center}
+#view .hero img.dp+div h1,#view .hero img.dp+div h2{font-size:28px!important;line-height:1.2;margin:0 0 6px!important;text-align:center}
+#view .hero img.dp+div>img{margin-inline:auto}
+#view .hero .sub{text-align:center;font-size:13px;margin:0 0 14px!important;color:#bbb}
+#view .hero .acts{display:flex!important;gap:10px;margin:0!important;direction:rtl}
+#view .hero .acts button{height:52px!important;margin:0!important;border-radius:16px!important;border:0!important;justify-content:center}
+#view .hero #watch{flex:1;background:var(--a1)!important;color:#fff!important}
+#view .hero #fav{flex:0 0 auto;padding:0 16px!important;background:#ffffff1a!important;font-size:13px}
+#view .hero .hmeta{justify-content:center;margin-top:12px}
+#view .hero .chars{display:flex;gap:10px;overflow-x:auto;direction:rtl;scrollbar-width:none;margin-top:16px;padding:2px}
+#view .hero .chars:empty{display:none}
+#view .hero .chars .ch{flex:0 0 92px;border-radius:14px}
+#view::-webkit-scrollbar,#view .hero ::-webkit-scrollbar{display:none}
+#view .hero:has(img.dp)+.sec{padding:8px 16px 110px!important;margin:0!important}
+#view .hero:has(img.dp)+.sec .tabs{display:flex!important;gap:4px;padding:4px;border:0!important;border-radius:14px;background:#17171c;direction:rtl;margin-bottom:14px}
+#view .hero:has(img.dp)+.sec .tabs button{flex:1;height:42px;margin:0!important;border:0!important;border-radius:11px;color:#aaa}
+#view .hero:has(img.dp)+.sec .tabs button.on{background:var(--a1)!important;color:#fff}
+#view .hero:has(img.dp)+.sec .tabs button::after{display:none!important}
+#view .alnote{font-size:12px;opacity:.6;text-align:center;direction:rtl}
+#view #desc{line-height:1.9;direction:rtl;background:#141419;padding:16px;border-radius:16px}
+#dback{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:14px;z-index:30;width:42px;height:42px;border:0;border-radius:14px;background:#000a;color:#fff;font-size:22px}
+body:not(:has(#view .hero img.dp)) #dback,body.wa-fs #dback{display:none}
+
+/* ترتيب التفاصيل: بوستر + قصة، ممثلين، حلقات */
+#view .hero:has(img.dp){align-items:stretch;gap:0;text-align:right;padding-top:calc(66px + env(safe-area-inset-top,0px))!important}
+#view .hero .dbody{width:100%!important;max-width:none!important;padding:0!important;margin:0!important;min-width:0}
+#view .drow{display:flex;direction:rtl;gap:14px;align-items:flex-start;margin-bottom:16px}
+#view .hero .drow img.dp{width:40%!important;flex:0 0 40%;border-radius:14px!important}
+#view .dinfo{flex:1;min-width:0;text-align:right}
+#view .hero .dinfo h1,#view .hero .dinfo h2{font-size:21px!important;text-align:right;margin:0 0 4px!important}
+#view .dinfo>img{max-width:100%}
+#view .hero .dinfo .sub{text-align:right;margin:0 0 8px!important;font-size:12px}
+#view .story{margin:0;font-size:13px;line-height:1.75;color:#ddd;direction:rtl;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:7;overflow:hidden}
+#view .story.open{-webkit-line-clamp:unset}
+#view .dh,#view #t_eps::before{display:block;direction:rtl;text-align:right;font-size:18px;font-weight:700;color:#fff}
+#view .dh{margin-top:18px}
+#view .dh:has(+.chars:empty){display:none}
+#view .hero .chars{margin-top:10px}
+#view #t_eps::before{content:"الحلقات";margin-bottom:12px}
+#view .hero:has(img.dp)+.sec .tabs,#view .hero:has(img.dp)+.sec #t_ds{display:none!important}
+#view .hero:has(img.dp)+.sec #t_eps{display:block!important}
+#view{overflow-anchor:none}
+#view .hero .dbody{position:static!important;inset:auto!important;height:auto!important;max-height:none!important;transform:none!important}
+#view .hero .dinfo,#view .hero .dinfo h1,#view .hero .dinfo h2,#view .hero .dinfo .story{text-align:right!important;direction:rtl}
+
+/* شاهد الآن والمفضلة: أيقونات فقط */
+#view .hero .acts{justify-content:center;gap:16px!important}
+#view .hero #watch,#view .hero #fav{flex:0 0 60px!important;width:60px!important;min-width:0!important;height:60px!important;padding:0!important;border-radius:20px!important;font-size:0!important;display:grid!important;place-items:center}
+#view .hero #watch>*,#view .hero #fav>*{display:none!important}
+#view .hero #watch::before,#view .hero #fav::before{content:"";width:28px;height:28px;background:#fff;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+#view .hero #watch{--ic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7%204.5v15l12-7.5z%22/%3E%3C/svg%3E")}
+#view .hero #fav{--ic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%2020s-8-5-8-11a4.5%204.5%200%20018-2.7A4.5%204.5%200%200120%209c0%206-8%2011-8%2011z%22/%3E%3C/svg%3E")}
+#view .hero #fav.isfav{--ic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%2020s-8-5-8-11a4.5%204.5%200%20018-2.7A4.5%204.5%200%200120%209c0%206-8%2011-8%2011z%22/%3E%3C/svg%3E")}
+#view .hero #fav.isfav::before{background:#ff4d6d}
+#view .hero .acts #watch,#view .hero .acts #fav{display:flex!important;align-items:center!important;justify-content:center!important;line-height:0!important;gap:0!important}
+
+/* الأيقونة الزرقاء → صفحة الحلقات */
+#view .hero:has(img.dp)+.sec{display:none}
+#view .hero:has(img.dp)+.sec.open{display:block;position:fixed;inset:0;z-index:35;overflow:auto;background:#07060c;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 40px!important}
+body:has(#view .sec.open) #dback{display:none}
+#view .eh{display:none;direction:rtl;align-items:center;gap:12px;margin-bottom:18px}
+#view .sec.open .eh{display:flex}
+#view .eh button{width:42px;height:42px;flex:none;border:0;border-radius:14px;background:#17171c;color:#fff;font-size:22px}
+#view .eh img{width:46px;height:64px;object-fit:cover;border-radius:10px}
+#view .eh b{font-size:18px;color:#fff;text-align:right}
+/* نافذة السيرفرات (من التحت) */
+#svp{background:#000b!important;justify-content:flex-end;padding-top:0!important}
+#svp header{background:#111117!important;border-radius:24px 24px 0 0;justify-content:space-between;flex-direction:row-reverse!important}
+#svp #out{flex:0 1 auto!important;max-height:62vh;min-height:220px;background:#111117;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))!important}
+
+/* ===== تفاصيل الأنمي كتعمر الشاشة كاملة ===== */
+#view .hero:has(img.dp){min-height:100vh!important;min-height:100dvh!important;box-sizing:border-box;padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))!important}
+#view .hero:has(img.dp) .dbody{flex:1;display:flex!important;flex-direction:column;justify-content:space-evenly;gap:14px}
+#view .hero:has(img.dp) .drow{display:flex!important;flex-direction:column!important;align-items:center!important;gap:18px}
+#view .hero:has(img.dp) .drow img.dp{flex:0 0 auto!important;height:42vh!important;height:42dvh!important;width:auto!important;max-width:80%!important;aspect-ratio:2/3}
+#view .hero:has(img.dp) .dinfo{width:100%}
+#view .hero:has(img.dp) .dinfo h1,#view .hero:has(img.dp) .dinfo h2{font-size:28px!important;text-align:center!important}
+#view .hero:has(img.dp) .dinfo .sub,#view .hero:has(img.dp) .dinfo .story{text-align:center!important;font-size:14px}
+@media (max-height:700px){#view .hero:has(img.dp) .drow img.dp{height:33vh!important;height:33dvh!important}}
+
+/* ===== الشخصيات بستايل اللوغو: بنفسجي، ركن مقطوع، وخط مقسّم ===== */
+#view .hero .dh{display:flex;align-items:center;gap:8px;direction:rtl}
+#view .hero .dh::before{content:"";width:5px;height:22px;background:linear-gradient(var(--a1) 0 28%,transparent 0 36%,var(--a1) 0 64%,transparent 0 72%,var(--a2) 0)}
+#view .hero .chars{gap:12px!important;padding:2px 0 6px!important}
+#view .hero .chars .ch{position:relative;flex:0 0 104px!important;height:150px!important;border:0!important;border-radius:16px!important;overflow:hidden;box-shadow:none!important;background:#141318!important;clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,0 100%)}
+#view .hero .chars .ch img{position:absolute;inset:0;width:100%!important;height:100%!important;object-fit:cover;border-radius:0!important}
+#view .hero .chars .ch::after{content:""!important;display:block!important;position:absolute;inset:0;background:linear-gradient(transparent 45%,#07060cf2)!important;pointer-events:none}
+#view .hero .chars .ch b{position:absolute;z-index:1;inset-inline:6px;bottom:12px;top:auto!important;margin:0!important;padding:0!important;background:none!important;color:#fff;font-size:12px;line-height:1.35;text-align:center;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#view .hero .chars .ch small{display:none!important}
+#view .hero .chars .ch.main::before{content:""!important;display:block!important;position:absolute;z-index:1;inset:auto 14px 5px!important;width:auto!important;height:3px!important;border-radius:0!important;background:linear-gradient(90deg,var(--a1),#d4d0fc)!important}
+
+/* ===== المشغل: ±15 ثانية ولائحة الحلقات ===== */
+#pl #p15b{left:calc(50% - 110px)!important}
+#pl #p15f{left:calc(50% + 110px)!important}
+#pl .pskip{display:grid;place-items:center;padding:0}
+#pl .pepl{position:absolute;z-index:20;top:0;bottom:0;right:0;width:min(260px,70%);display:flex;flex-direction:column;background:#0b0a10f2;color:#fff;padding:10px 10px 0;box-sizing:border-box}
+#pl .phd{display:flex;align-items:center;gap:8px;padding:0 0 10px}
+#pl .phd b{flex:1;font-size:16px}
+#pl .pepl button{border:0;border-radius:12px;background:#ffffff14;color:#fff;font:inherit;padding:8px 12px}
+#pl .pls{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:12px}
+#pl .pls button{flex:0 0 auto;text-align:right;padding:12px}
+#pl .pls button.on{background:var(--a1)}
+#pl .pls button:disabled{opacity:.4}
+
+/* ===== الهيدر: اللوغو فالفوق فالوسط، والبحث تحتو ===== */
+html body header:not(#svp header){flex-direction:column!important;align-items:stretch!important;gap:12px!important;height:auto!important;max-height:none!important}
+html body header .brand{align-self:center!important;justify-content:center;margin:0!important}
+html body header .brand .logo{height:30px!important;width:auto!important}
+html body header #q,html body header .search,html body header form{width:100%!important;max-width:none!important;margin:0!important;flex:0 0 auto!important;box-sizing:border-box}
+/* نزيدو المساحة تحت الهيدر الطويل باش ما يغطيش المحتوى */
+html body #view .sec:has(> .fbar),html body #view>.page{padding-top:calc(124px + env(safe-area-inset-top,0px))!important}
+
+/* ===== البحث: النتائج تحت الخانة حتى لآخر الشاشة وكتسكرولا ===== */
+#sm .smbox{display:flex!important;flex-direction:column;height:100vh!important;height:100dvh!important;max-height:none!important;width:100%!important;margin:0!important;box-sizing:border-box;padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px))!important}
+#sm .smin{flex:0 0 auto}
+#sm .smin input{border:0!important;box-shadow:none!important;outline:0!important;background:transparent!important}
+#sm .smpanel{flex:1 1 0!important;min-height:0;max-height:none!important;display:flex!important;flex-direction:column}
+#sm .smres{flex:1 1 0!important;min-height:0;max-height:none!important;overflow-y:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#sm .smfoot{display:none!important}
+#sm{padding:0!important;overflow:hidden}
+
+/* التقييم فوق القصة */
+#view .hero .dinfo .hmeta{justify-content:center!important;margin:0 0 12px!important;padding:0!important;border:0!important}
+#view .hero .dinfo .hmeta b{background:var(--a1);color:#fff;border-radius:999px;padding:3px 12px}
+#view .hero .dinfo .hmeta b::before{content:"★ "}

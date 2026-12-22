@@ -209,7 +209,7 @@ function attach(url) {
 async function play(s) {
   const box = $('#player');
   if (s.url) attach(s.url);
-  else if (s.externalUrl) window.api.openExternal(s.externalUrl);
+  else if (s.externalUrl) toast('هذا الرابط لا يعمل داخل التطبيق');
   else if (s.infoHash) {
     box.innerHTML = '<p class="mute">جارٍ الاتصال بالتورنت… قد يستغرق دقيقة.</p>';
     try { attach((await window.api.torrent({ infoHash: s.infoHash, fileIdx: s.fileIdx, sources: s.sources })).url); }
@@ -572,7 +572,7 @@ function attach(url, s = {}) {
 async function play(s) {
   const box = $('#player');
   if (s.url) attach(s.url, s);
-  else if (s.externalUrl) window.api.openExternal(s.externalUrl);
+  else if (s.externalUrl) toast('هذا الرابط لا يعمل داخل التطبيق');
   else if (s.infoHash) {
     box.innerHTML = '<p class="mute">جارٍ الاتصال بالتورنت… قد يستغرق دقيقة.</p>';
     try { const r = await window.api.torrent({ infoHash: s.infoHash, fileIdx: s.fileIdx, sources: s.sources }); box.innerHTML = ''; attach(r.url, s); }
@@ -717,15 +717,11 @@ function dubbedRemote() {
     .catch(() => { dubRemoteP = null; return []; });
   return dubRemoteP;
 }
+/* المدبلج من Stardima فقط (القائمة كترجع غير الأنمي اللي عندو رابط حلقة) */
 async function dubbedList() {
-  const qs = ['مدبلج', 'دبلجة'];
-  const [a4, sd, cu, rem, ...rs] = await Promise.all([
-    a4uDubbed(),
-    window.api.dub.list().then(l => l.map(m => (arCache.set(m.id, m), m))).catch(e => { console.log('[dub]', e && e.message); return []; }),
-    customList().then(l => l.filter(isDub)), dubbedRemote(),
-    ...qs.map(q => witSearch(q)), ...qs.map(q => window.api.ar.search(q).catch(() => []))
-  ]);
-  return dedupe([...a4, ...sd, ...cu, ...rem, ...rs.flat().map(m => ({ ...m, dubbed: true }))], newSeen());
+  const sd = await window.api.dub.list().catch(e => { toast(errMsg(e)); return []; });
+  sd.forEach(m => arCache.set(m.id, m));
+  return dedupe(sd, newSeen());
 }
 
 /* ===== WitAnime (منقول من anime_scraper) — التحليل بـ DOMParser ===== */
@@ -780,7 +776,7 @@ async function a4uHtml(u) {
       if (t && t.length > 500) { a4uBase = h; return new DOMParser().parseFromString(t, 'text/html'); }
     } catch (e) { bad.push(h); }
   }
-  throw new Error('تعذّر الاتصال بـ anime4up (جرّب تغيير النطاق في A4U_HOSTS)');
+  throw new Error('تعذّر الاتصال، حاول مرة أخرى');
 }
 const a4uSlug = (href) => { try { const p = new URL(href, a4uBase).pathname.split('/').filter(Boolean); const i = p.indexOf('anime'); return p[i >= 0 ? i + 1 : p.length - 1] || ''; } catch { return ''; } };
 const a4uImg = (el) => { const i = el && el.querySelector('img'); if (!i) return ''; const s = i.getAttribute('src') || ''; return a4uAbs(s.startsWith('data:') ? (i.getAttribute('data-src') || '') : (s || i.getAttribute('data-src') || '')); };
@@ -928,18 +924,17 @@ async function tryPlayLink(u) {   // يشغّل داخل المشغّل؛ كير
   if (rh && rh.url) { play({ url: rh.url }); return true; }
   return false;
 }
-/* سيرفر ما قدرناش نفكّو رابطو المباشر (كيحتاج Referer…): نفتحوه كـ embed داخل التطبيق (iframe) مع زر «فتح فـ المتصفح» */
+/* سيرفر ما قدرناش نفكّو رابطو المباشر (كيحتاج Referer…): نفتحوه كـ embed داخل التطبيق (iframe) */
 function embedPlay(u) {
   closePlayer();
   const title = ($('.hero h2') || {}).textContent || '', ep = ($('.eps button.on') || {}).textContent || '';
   const pl = document.createElement('div'); pl.id = 'pl';
   pl.style.cssText = 'position:fixed;inset:0;z-index:9000;background:#000;display:flex;flex-direction:column';
   pl.innerHTML = `<style>#pl #pzoom{display:none!important}</style><div class="pbox" style="display:flex;flex-direction:column;height:100vh;height:100dvh;background:#000"><video style="display:none"></video>
-    <div style="display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;background:#0b0b10;color:#fff"><b style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(title)} ${esc(ep)} <small style="color:#999;font-weight:400">· ${esc(hostOf(u))}</small></b><button id="pxo" style="background:#333;color:#fff;border:0;border-radius:8px;padding:8px 12px">فتح في المتصفح</button><button id="pfs" title="ملء الشاشة" style="background:#333;color:#fff;border:0;border-radius:8px;padding:8px 12px">⛶</button><button id="pxc" style="background:#e50914;color:#fff;border:0;border-radius:8px;padding:8px 12px">✕</button></div>
+    <div style="display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;background:#0b0b10;color:#fff"><b style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(title)} ${esc(ep)} <small style="color:#999;font-weight:400">· ${esc(hostOf(u))}</small></b><button id="pfs" title="ملء الشاشة" style="background:#333;color:#fff;border:0;border-radius:8px;padding:8px 12px">⛶</button><button id="pxc" style="background:#e50914;color:#fff;border:0;border-radius:8px;padding:8px 12px">✕</button></div>
     <iframe src="${esc(u)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen style="flex:1;width:100%;border:0;background:#000"></iframe></div>`;
   document.body.appendChild(pl);
   pl.querySelector('#pxc').onclick = () => closePlayer();
-  pl.querySelector('#pxo').onclick = () => window.api.openExternal(u);
   plKey = (e) => { if (e.key === 'Escape') closePlayer(); };
   document.addEventListener('keydown', plKey);
 }
@@ -967,7 +962,7 @@ async function a3rButtons(epUrl) {
       if (r && r.url) { play({ url: r.url }); return true; }
       return false;
     };
-    return { t: `Anime3rb · ${x.tr ? x.tr + ' · ' : ''}${x.label} · ${x.size}`, f: async () => { toast('جارٍ تحضير الرابط…'); if (!(await run())) { toast('تعذّر التشغيل داخل المشغّل — تم فتحه في المتصفح'); window.api.openExternal(epUrl); } }, try: run };
+    return { t: `Anime3rb · ${x.tr ? x.tr + ' · ' : ''}${x.label} · ${x.size}`, f: async () => { toast('جارٍ تحضير الرابط…'); if (!(await run())) { toast('تعذّر التشغيل داخل المشغّل'); } }, try: run };
   });
 }
 
@@ -1158,12 +1153,7 @@ const sdLatestEps = () => window.api.dub.latest().then(l => l.map(m => ({ id: m.
 const alRecentEps = () => window.api.recent(5).then(l => l.map(x => ({ id: '', name: x.title, q2: x.romaji, ep: String(x.ep), poster: x.img, src: 'al', dubbed: false })));
 
 const EP_TOOLS = [
-  { key: 'a3r', name: 'Anime3rb', run: a3rLatest },
-  { key: 'wit', name: 'WitAnime', run: witLatestEps },
-  { key: 'a4u', name: 'Anime4up', run: a4uLatestEps },
-  { key: 'afy', name: 'Animeify', run: afyLatestEpisodes },
-  { key: 'sd', name: 'Stardima (مدبلج)', run: sdLatestEps },
-  { key: 'al', name: 'AniList', run: alRecentEps }
+  { key: 'afy', name: 'Animeify', run: afyLatestEpisodes }
 ];
 const epWithTimeout = (p, ms) => Promise.race([p, new Promise((_, rj) => setTimeout(() => rj(new Error('انتهى الوقت')), ms))]);
 
@@ -1213,9 +1203,9 @@ const epFilt = (list) => EPM.f === 'dub' ? list.filter(x => x.dubbed) : EPM.f ==
 /* أول طلب بعد فتح التطبيق يرجع القائمة المخبّية فوراً، والجديدة تتجاب فـ الخلفية للمرة الجاية */
 let homeFirst = true;
 async function latestEpisodes() {
-  const c = homeFirst && store.get('home', null); homeFirst = false;
+  const c = homeFirst && store.get('home2', null); homeFirst = false;
   const fresh = () => fetchLatest().then((v) => {
-    if (v.length) store.set('home', { t: Date.now(), v, m: v.map((x) => arCache.get(x.id)).filter(Boolean) });
+    if (v.length) store.set('home2', { t: Date.now(), v, m: v.map((x) => arCache.get(x.id)).filter(Boolean) });
     return v;
   });
   if (c && Date.now() - c.t < 864e5) {
@@ -1265,7 +1255,7 @@ async function openA3rEpisode(d) {
   const have = new Set();
   const [a3, xb] = await Promise.all([a3rButtons(d.url).catch(() => []), crossButtons({ names: [d.q], ep: d.ep, have }).catch(() => [])]);
   const btns = [...a3, ...xb], out = $('#out'); if (!out) return;
-  if (!btns.length) { out.innerHTML = '<p class="mute">لا توجد روابط تعمل داخل التطبيق لهذه الحلقة.</p><button class="primary" id="a3x">فتحها في المتصفح</button>'; $('#a3x').onclick = () => window.api.openExternal(d.url); return; }
+  if (!btns.length) { out.innerHTML = '<p class="mute">لا توجد روابط تعمل داخل التطبيق لهذه الحلقة.</p>'; return; }
   out.innerHTML = streamsHtml(btns);
   out.querySelectorAll('.streams button').forEach(sb => sb.onclick = () => btns[sb.dataset.i].f());
 }
@@ -1303,7 +1293,7 @@ async function arMore(reset) {
   if (reset) box.innerHTML = '<p class="mute">جارٍ التحميل…</p>';
   try {
     let fresh = [], alOk = false;
-    if (AF.genre && !AF.alFail) {                                   // تصنيف حقيقي من AniList (genre/tag) — مرتب بالشعبية
+    if (false) {   // الأنواع ولات من Animeify                                   // تصنيف حقيقي من AniList (genre/tag) — مرتب بالشعبية
       try {
         const [k, v] = alGenreOf(AF.genre);
         const r = await window.api.genre({ kind: k, value: v, type: AF.type, page: AF.off + 1, status: AF.sec === 'AIRING' ? 'RELEASING' : '' });
@@ -1328,12 +1318,12 @@ async function arMore(reset) {
     } else if (AF.sec === 'DUBBED' && !AF.genre) {                       // أنمي مدبلج (بحث + custom.json + فهرس خارجي)
       const all = await dubbedList(); if (tk !== AF.token) return;
       fresh = dedupe(all, AF.seen); AF.done = true;
-      if (!fresh.length) box.innerHTML = '<p class="mute">لم نعثر على أنمي مدبلج في المصادر. يمكنك إضافة أنمي مدبلج في custom.json بإضافة <code>"dubbed": true</code> (يوجد مثال في custom.example.json).</p>';
+      if (!fresh.length) box.innerHTML = '<p class="mute">لم نعثر على أنمي مدبلج حالياً.</p>';
     } else if (AF.sec === 'SEASON' && !AF.genre) {                       // أنمي الموسم: من WitAnime فقط (صفحة واحدة)
       fresh = dedupe(await witSeason(), AF.seen); AF.done = true;
     } else {
       for (let tries = 0; tries < 4 && !fresh.length; tries++) {   // إذا الدفعة كلها مكررة نجيب اللي بعدها
-        const wantWit = reset && tries === 0 && !AF.genre && AF.sec === 'latest' && AF.type === 'SERIES';
+        const wantWit = false;   // Animeify فقط
         const [r, w, cu] = await Promise.all([window.api.ar.list(arQuery()), wantWit ? witLatest() : [], wantWit ? customList() : []]);
         if (tk !== AF.token) return;
         if (!r.length) { AF.done = true; fresh = dedupe([...cu, ...w], AF.seen); break; }
@@ -1341,18 +1331,6 @@ async function arMore(reset) {
         fresh = dedupe([...cu, ...r, ...w], AF.seen);
       }
       if (!fresh.length) AF.done = true;
-    }
-    // المدبلج مع المترجم: فالمسلسلات والأفلام والأنواع
-    if (AF.genre || AF.sec === 'latest') {
-      const dub = (await dubbedList().catch(() => [])).filter(m => isMovie(m) === (AF.type !== 'SERIES'));
-      if (tk !== AF.token) return;
-      if (reset) AF.dubSeen = newSeen();
-      let pick = reset ? dub : [];
-      if (AF.genre) {   // المدبلج ما عندوش تصنيف: ناخدو غير اللي اسمو كاين فـ نتائج هذا النوع
-        const keys = new Set(fresh.flatMap(keysOf));
-        pick = dub.filter(m => keysOf(m).some(k => keys.has(k)));
-      }
-      fresh = mixIn(fresh, dedupe(pick, AF.dubSeen));
     }
     if (tk !== AF.token) return;
     if (reset && AF.sec === 'latest' && !AF.genre && AF.type === 'SERIES') { flagNew(fresh.filter(m => m.src !== 'custom')); markKnown(fresh); }
@@ -1376,7 +1354,7 @@ async function arLoadCatalog(search) {
     try {
       const nq = normT(search);
       const [a, w, cu, sd, a4] = await Promise.all([window.api.ar.search(search).catch(() => []), witSearch(search), customList().then(l => l.filter(m => keysOf(m).some(k => k.includes(nq)))), window.api.dub.search(search).catch(() => []), a4uSearch(search)]);
-      const r = dedupe([...cu, ...sd, ...a4, ...a, ...w], newSeen());
+      const r = dedupe([...sd, ...[...cu, ...a4, ...a, ...w].filter(m => !isDub(m))], newSeen());
       view.innerHTML = `<div class="sec"><h3>نتائج: ${esc(search)} (${r.length})</h3>` + (r.length ? arGrid(r) : '<p class="mute">لا توجد نتائج.</p>') + '</div>';
       bindCards();
     } catch (e) { say('خطأ: ' + errMsg(e)); }
@@ -1514,12 +1492,20 @@ async function openAr(id, wantEp, extra = {}) {
     if (isCustom && !arCache.has(id)) { await customList(); if (!arCache.has(id)) await dubbedRemote(); }
     if (isSd && !arCache.has(id)) { const d = await window.api.dub.detail(sdId).catch(() => null); if (d) arCache.set(id, d); }
     const m = (isCustom || isSd) ? arCache.get(id) : isWit ? await witDetails(id) : isA4u ? await a4uDetails(id) : await arDetails(id);
-    if (!m) throw new Error(isSd ? 'تعذّر جلب هذا الأنمي المدبلج' : 'لم يعد هذا الأنمي موجوداً في custom.json');
+    if (!m) throw new Error(isSd ? 'تعذّر جلب هذا الأنمي المدبلج' : 'لم يعد هذا الأنمي موجوداً');
+    // القصة والتقييم من Animeify: إلا ناقصين نجيبوهم من البحث ديالو (بنفس الـ id)
+    if (!/:/.test(String(id)) && (!arOk(m.synopsis) || !arOk(m.score))) {
+      for (const type of ['SERIES', 'MOVIE']) {
+        const r = await window.api.ar.list({ filterType: 'SEARCH', filterData: m.nameEn || m.name, type, limit: 10 }).catch(() => []);
+        const x = r.find(a => a.id === String(id));
+        if (x) { if (!arOk(m.synopsis)) m.synopsis = x.synopsis; if (!arOk(m.score)) m.score = x.score; break; }
+      }
+    }
     let eps = [], witP = null, alAdded = 0, alInfo = null;
     const alP = (isCustom || isSd) ? null : anilistEps(m).catch(() => null);   // بالتوازي مع جلب الحلقات
     let sdMovie = false;
     if (isCustom) eps = m.episodes.map((e, i) => ({ num: String(e.num ?? i + 1), custom: e }));
-    else if (isSd) { const r = await window.api.dub.episodes(sdId).catch(() => ({ eps: [] })); sdMovie = !!r.movie; eps = (r.eps || []).map(e => ({ num: e.num, sd: e.id })); }
+    else if (isSd) { const r = await window.api.dub.episodes(sdId).catch(() => ({ eps: [] })); sdMovie = !!r.movie; eps = (r.eps || []).map(e => ({ num: e.num, orig: e.orig, sd: e.id })); }
     else if (isWit) eps = (await witEpisodes(id)).map(e => ({ num: e.num, wit: e.url }));
     else if (isA4u) eps = (await a4uEpisodes(id)).map(e => ({ num: e.num, a4u: e.url }));
     else {
@@ -1528,6 +1514,15 @@ async function openAr(id, wantEp, extra = {}) {
       if (!eps.length) eps = (await witP).map(e => ({ num: e.num, wit: e.url }));
     }
     if (alP) { alInfo = await alP; const mg = mergeAl(eps, alInfo); eps = mg.eps; alAdded = mg.added; }
+    // الحلقة المطلوبة من «آخر الحلقات»: نقارنو بالرقم، وإلا ما كانتش فالقائمة نزيدوها ونقلبو عليها فالمصادر الأخرى
+    let want = null;
+    if (wantEp) {
+      const same = (v) => parseFloat(v) === parseFloat(wantEp);
+      // المدبلج متعدد المواسم: آخر حلقة بهاذ الرقم (الموسم الأحدث)
+      want = (isSd && [...eps].reverse().find(e => same(e.orig))) || eps.find(e => same(e.num)) || null;
+      if (!want && !isSd && !isCustom) { want = { num: String(wantEp) }; eps = [...eps, want].sort((a, b) => parseFloat(a.num) - parseFloat(b.num)); }
+      if (want) { delete want.missing; delete want.upcoming; }
+    }
     const seen = new Set(store.get('seen', {})[m.id] || []);
     const key = (e) => m.id + ':' + e.num;
     let selNum = null;
@@ -1541,7 +1536,7 @@ async function openAr(id, wantEp, extra = {}) {
     if (translateOn && arOk(m.synopsis) && !/[\u0600-\u06FF]/.test(m.synopsis)) translateDesc({ id: m.id, description: m.synopsis });
     if (!isCustom && !isSd) { const nn = eps.filter(e => !e.missing).map(e => parseFloat(e.num)).filter(n => !isNaN(n)); noteEps(m.id, m.name, nn.length ? Math.max(...nn) : 0, alInfo ? alInfo.aired : 0, 'silent'); }
     if (alInfo && alInfo.id) loadChars(alInfo.id, m.id);
-    if (!arOk(m.synopsis)) fillDescFromMal(m);   // \u0645\u0627 \u0641\u064A\u0647 \u0648\u0635\u0641 \u0645\u0646 \u0627\u0644\u0645\u0635\u062F\u0631 \u2192 \u0646\u062C\u064A\u0628\u0648 \u0645\u0646 MyAnimeList
+    if (!arOk(m.synopsis) && /:/.test(String(m.id))) fillDescFromMal(m);   // أنمي Animeify ما ناخدوش ليه قصة من MAL   // \u0645\u0627 \u0641\u064A\u0647 \u0648\u0635\u0641 \u0645\u0646 \u0627\u0644\u0645\u0635\u062F\u0631 \u2192 \u0646\u062C\u064A\u0628\u0648 \u0645\u0646 MyAnimeList
     const fp = () => ($('#fav').innerHTML = isFavId(m.id) ? starSvg(true) + ' في المفضلة' : I.plus + ' أضف للمفضلة');
     fp();
     $('#fav').onclick = () => { toggleFav({ id: m.id, type: 'ar', name: m.name, poster: m.poster }); fp(); };
@@ -1553,7 +1548,7 @@ async function openAr(id, wantEp, extra = {}) {
       const e = eps[b.dataset.i]; selNum = e.num;
       if (e.missing) {   // حلقة من AniList ما لقيناش ليها روابط
         view.querySelectorAll('.eps button').forEach(x => x.classList.remove('on')); b.classList.add('on');
-        $('#out').innerHTML = `<p class="mute">${e.upcoming ? 'الحلقة ' + esc(e.num) + ' لم تُعرض بعد — ' + esc(new Date(e.at * 1000).toLocaleString('ar')) : 'الحلقة ' + esc(e.num) + ' موجودة في AniList لكن لم نعثر لها على روابط في المصادر حالياً.'}</p>`;
+        $('#out').innerHTML = `<p class="mute">${e.upcoming ? 'الحلقة ' + esc(e.num) + ' لم تُعرض بعد — ' + esc(new Date(e.at * 1000).toLocaleString('ar')) : 'الحلقة ' + esc(e.num) + ' موجودة لكن لم نعثر لها على روابط في المصادر حالياً.'}</p>`;
         return;
       }
       view.querySelectorAll('.eps button').forEach(x => x.classList.remove('on'));
@@ -1589,7 +1584,8 @@ async function openAr(id, wantEp, extra = {}) {
     });
     bindEps();
     window.waWarm && window.waWarm(eps.find(x => !x.missing && !seen.has(key(x))));
-    if (wantEp) { const wb = [...view.querySelectorAll('.eps button')].find(x => x.textContent.trim() === String(wantEp)); if (wb) wb.click(); }
+    if (want) { const wb = view.querySelectorAll('.eps button')[eps.indexOf(want)]; if (wb) { wb.click(); wb.scrollIntoView({ block: 'center' }); } }
+    else if (wantEp) toast('لم نعثر على الحلقة ' + wantEp);
 
     // تحديث تلقائي: كل 5 دقايق (وكي ترجع للنافذة) نسولو المصادر + AniList ونزيدو الحلقات الجديدة بلا ما نخرجو من الصفحة
     if (!isCustom && !isSd) {

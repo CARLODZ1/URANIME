@@ -68,7 +68,7 @@ ipcMain.handle('anilist:info', async (_e, title) => {
     body: JSON.stringify({ query, variables: { s: String(title).slice(0, 200) } }),
     signal: AbortSignal.timeout(8000)
   });
-  if (!r.ok) throw new Error('AniList HTTP ' + r.status);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
   const j = await r.json();
   return (j.data && j.data.Page && j.data.Page.media) || [];
 });
@@ -112,7 +112,7 @@ ipcMain.handle('anilist:schedule', async (_e, days) => {
       body: JSON.stringify({ query, variables: { from, to, page } }), signal: AbortSignal.timeout(12000)
     });
     if (r.status === 429) { await new Promise((ok) => setTimeout(ok, 1500)); page--; continue; }
-    if (!r.ok) throw new Error('AniList HTTP ' + r.status);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
     const P = j.data && j.data.Page; if (!P) break;
     for (const s of P.airingSchedules || []) {
@@ -135,7 +135,7 @@ ipcMain.handle('anilist:recent', async (_e, days) => {
       body: JSON.stringify({ query, variables: { from, to, page } }), signal: AbortSignal.timeout(12000)
     });
     if (r.status === 429 && retry++ < 3) { await new Promise((ok) => setTimeout(ok, 1500)); page--; continue; }
-    if (!r.ok) throw new Error('AniList HTTP ' + r.status);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
     const P = j.data && j.data.Page; if (!P) break;
     for (const s of P.airingSchedules || []) {
@@ -165,9 +165,9 @@ ipcMain.handle('anilist:genre', async (_e, o) => {
     if (r.status !== 429) break;
     await new Promise((ok) => setTimeout(ok, 1500));
   }
-  if (!r.ok) throw new Error('AniList HTTP ' + r.status);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
   const j = await r.json(), P = j.data && j.data.Page;
-  if (!P) throw new Error('AniList: رد فارغ');
+  if (!P) throw new Error('رد فارغ');
   return {
     next: !!(P.pageInfo && P.pageInfo.hasNextPage),
     list: (P.media || []).map((md) => ({ id: md.id, format: md.format || '', score: md.averageScore || 0, eps: md.episodes || 0, title: md.title.english || md.title.romaji || md.title.native || '', romaji: md.title.romaji || '', img: (md.coverImage && (md.coverImage.large || md.coverImage.medium)) || '' })).filter((x) => x.title && x.img)
@@ -183,7 +183,7 @@ ipcMain.handle('anilist:chars', async (_e, id) => {
     body: JSON.stringify({ query, variables: { id: Number(id) } }),
     signal: AbortSignal.timeout(8000)
   });
-  if (!r.ok) throw new Error('AniList HTTP ' + r.status);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
   const j = await r.json();
   const edges = (j.data && j.data.Media && j.data.Media.characters && j.data.Media.characters.edges) || [];
   return edges.map((e) => ({ id: e.node.id, name: e.node.name.full || e.node.name.native || '', role: e.role, img: (e.node.image && (e.node.image.large || e.node.image.medium)) || '' })).filter((c) => c.name && c.img);
@@ -375,15 +375,50 @@ function sdItem(v, det) {
   };
 }
 const sdDub = (v) => String(v.video_quality || '').includes('مدبلج');
+// ===== فحص وجود رابط حلقة: الأنمي بلا رابط ما كيبانش =====
+const sdOk = (() => { try { return JSON.parse(localStorage.getItem('sdok') || '{}'); } catch { return {}; } })();
+const sdKnown = (id) => { const x = sdOk[id]; return x && Date.now() - x.t < (x.ok ? 7 : 1) * 864e5 ? x.ok : null; };
+const sdHttp = (d) => {
+  const s = d && (Array.isArray(d) ? d : (d.servers || (Array.isArray(d.data) ? d.data : d.data && d.data.servers)));
+  return Array.isArray(s) && s.some((x) => x && /^https?:/i.test(String(x.url || '').trim()));
+};
+const sdBusy = {};   // نفس الأنمي ما يتفحصش مرتين فـ نفس الوقت
+const sdHasLink = (id) => sdBusy[id] || (sdBusy[id] = sdCheck(id).finally(() => { delete sdBusy[id]; }));
+async function sdCheck(id) {
+  let ok = false;
+  const det = await sdDetail(id); if (!det) return null;   // خطأ فالشبكة: ما نحكموش
+  if (String(det.type || '').toLowerCase() === 'movie') ok = sdHttp(det);
+  else for (const s of det.seasons || []) {
+    if (!s || s.id == null) continue;
+    const r = await sdGet('/api/episodes/' + s.id, { page: 1, per_page: 5 }); if (!r) return null;
+    const eps = sdVideos(r).slice(0, 2); if (!eps.length) continue;
+    for (const e of eps) {
+      const sv = await sdGet('/api/episodes/' + e.id + '/servers'); if (!sv) return null;
+      if (sdHttp(sv)) { ok = true; break; }
+    }
+    break;
+  }
+  sdOk[id] = { ok, t: Date.now() };
+  return ok;
+}
+// كيرجع غير اللي تأكدنا من رابطو؛ إلا طال الفحص كيكمل فالخلفية
+async function sdWithLinks(items, wait = 25000) {
+  const q = items.filter((m) => sdKnown(m.id.slice(3)) == null);
+  const work = async () => { while (q.length) await sdHasLink(q.shift().id.slice(3)).catch(() => null); };
+  const all = Promise.all(Array.from({ length: 6 }, work)).then(() => { try { localStorage.setItem('sdok', JSON.stringify(sdOk)); } catch {} });
+  await Promise.race([all, new Promise((done) => setTimeout(done, wait))]);
+  const good = items.filter((m) => sdKnown(m.id.slice(3)) === true);
+  return good.length ? good : items.filter((m) => sdKnown(m.id.slice(3)) !== false);
+}
 // قائمة الأنمي المدبلج: أحدث الحلقات أولاً ثم باقي الكتالوج (مفلتر على الأنمي فقط بالكتالوج المرفق)
 ipcMain.handle('dub:list', async () => {
-  if (SD.list && Date.now() - SD.list.t < 10 * 60e3) return SD.list.v;
+  if (SD.list && Date.now() - SD.list.t < 10 * 60e3) return sdWithLinks(SD.list.v, 3000);
   const cat = sdCatalog(), out = [], seen = new Set();
   const [feeds, pages] = await Promise.all([
     Promise.all([1, 2, 3].map((p) => sdGet('/api/episodes', { page: p, per_page: 100 }))),
-    Promise.all(Array.from({ length: 8 }, (_, i) => sdGet('/api/search', { query: '', language: 'dub', page: i + 1, per_page: 50 })))
+    Promise.all(Array.from({ length: 20 }, (_, i) => sdGet('/api/search', { query: '', language: 'dub', page: i + 1, per_page: 50 })))
   ]);
-  if (feeds.every((x) => x == null) && pages.every((x) => x == null)) throw new Error('تعذّر الاتصال بمصدر الدبلجة (Stardima)');
+  if (feeds.every((x) => x == null) && pages.every((x) => x == null)) throw new Error('تعذّر الاتصال، حاول مرة أخرى');
   for (const f of feeds) for (const v of sdVideos(f)) {
     const id = String(v.id || v.video_episode || '');
     if (!id || seen.has(id) || !cat[id] || !sdDub(v)) continue;
@@ -394,8 +429,13 @@ ipcMain.handle('dub:list', async () => {
     if (!id || seen.has(id) || !cat[id] || !sdDub(v)) continue;
     seen.add(id); out.push(sdItem(v));
   }
+  if (!out.length) for (const f of pages) for (const v of sdVideos(f)) {
+    const id = String(v.id || '');
+    if (id && !seen.has(id)) { seen.add(id); out.push(sdItem(v)); }
+  }
+  if (!out.length) throw new Error('تعذّر تحميل القائمة');
   SD.list = { t: Date.now(), v: out };
-  return out;
+  return sdWithLinks(out);
 });
 ipcMain.handle('dub:search', async (_e, q) => {
   q = String(q || '').trim(); if (!q) return [];
@@ -406,7 +446,7 @@ ipcMain.handle('dub:search', async (_e, q) => {
     if (!id || seen.has(id) || !cat[id] || !sdDub(v)) continue;
     seen.add(id); out.push(sdItem(v));
   }
-  return out;
+  return sdWithLinks(out, 6000);
 });
 async function sdDetail(id) {
   const d = await sdGet('/api/video/' + encodeURIComponent(id));
@@ -439,7 +479,7 @@ ipcMain.handle('dub:episodes', async (_e, id) => {
     prep.push([it, n, title]);
   });
   const useRaw = new Set(prep.map((x) => x[1])).size === prep.length;
-  return { movie: false, eps: prep.map(([it, n, title], i) => ({ num: String(useRaw ? n : i + 1), title, id: String(it.id) })) };
+  return { movie: false, eps: prep.map(([it, n, title], i) => ({ num: String(useRaw ? n : i + 1), orig: n, title, id: String(it.id) })) };
 });
 // آخر حلقات مدبلجة حقيقية من Stardima (نفس مصدر الحلقات، مش AniList)
 ipcMain.handle('dub:latest', async () => {
@@ -452,7 +492,7 @@ ipcMain.handle('dub:latest', async () => {
     if (seen.has(key)) continue; seen.add(key);
     out.push({ ...sdItem({ ...v, id }), ep: isNaN(n) ? '' : String(n) });
   }
-  return out;
+  return sdWithLinks(out, 15000);
 });
 async function sdAlive(url) {
   for (const [method, headers] of [['HEAD', {}], ['GET', { Range: 'bytes=0-0' }]]) {

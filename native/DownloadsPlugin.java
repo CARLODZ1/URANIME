@@ -43,11 +43,11 @@ public class DownloadsPlugin extends Plugin {
         return d;
     }
 
-    private synchronized JSONArray load() {
+    private synchronized JSONArray readList() {
         try { return new JSONArray(prefs().getString("list", "[]")); } catch (Exception e) { return new JSONArray(); }
     }
     private synchronized void put(JSONObject item) {
-        JSONArray a = load(), out = new JSONArray();
+        JSONArray a = readList(), out = new JSONArray();
         boolean found = false;
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
@@ -57,7 +57,7 @@ public class DownloadsPlugin extends Plugin {
         prefs().edit().putString("list", out.toString()).apply();
     }
     private synchronized JSONObject take(String id, boolean remove) {
-        JSONArray a = load(), out = new JSONArray();
+        JSONArray a = readList(), out = new JSONArray();
         JSONObject hit = null;
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
@@ -199,7 +199,7 @@ public class DownloadsPlugin extends Plugin {
     @PluginMethod
     public void list(PluginCall call) {
         try {
-            JSONArray a = load();
+            JSONArray a = readList();
             JSArray res = new JSArray();
             for (int i = a.length() - 1; i >= 0; i--) {
                 JSONObject o = a.getJSONObject(i);

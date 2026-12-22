@@ -113,3 +113,27 @@ html body .card .badge:not(.epb){top:36px!important;bottom:auto!important}
 
 /* ===== أيقونات بستايل اللوغو: تدرّج + أطراف حادة + قطعات ===== */
 html body #dr svg.ol,html body #stp svg.sti{fill:none!important;stroke:url(#ag)!important;stroke-width:2.3!important;stroke-linecap:butt!important;stroke-linejoin:miter!important}
+
+/* كل تبويب فـ القائمة الجانبية منفصل فـ كارت وحدو */
+#dr{overflow-y:auto}
+#dr nav{background:none;border:0;border-radius:0;padding:0;gap:10px}
+#dr nav button{background:var(--panel)!important;border:1px solid var(--line)!important;border-bottom-width:3px!important;border-radius:18px!important;flex:none}
+#dr nav button.on{border-color:var(--a1)!important}
+
+/* كارت الرئيسية: البوستر يعمر الكارت كامل بلا شريط تحتو */
+html body #view .card.ecard{padding:0!important;overflow:hidden}
+html body #view .card.ecard .cm{display:none!important}
+html body #view .card.ecard img{display:block;width:100%;margin:0!important;border-radius:inherit!important}
+html body #view .card.ecard p{top:auto!important;transform:none!important;height:auto!important;padding-bottom:14px!important;left:0!important;right:0!important;bottom:0!important;width:auto!important;margin:0!important;border-radius:0!important}
+
+/* بلا حواف مدورة + تظليل أقوى */
+html body #view .card.ecard,html body #view .card.ecard img,html body #view .card.ecard p,html body #view .card.ecard .badge,html body #view .card.ecard::before,html body #view .card.ecard::after{border-radius:0!important}
+html body #view .card.ecard p{padding-top:90px!important;background:linear-gradient(transparent,#000000b3 45%,#000000fa)!important}
+html body #view .card.ecard p{border-bottom:0!important;padding-bottom:18px!important;background:linear-gradient(transparent,#000000b3 45%,#000000fa)!important}
+
+/* صفحة التفاصيل: البوستر هيرو يغطي الشاشة مع تدرج (بلا بوستر صغير) */
+html body #view .hero:has(img.dp){z-index:0;overflow:hidden;background-color:#07060c!important}
+html body #view .hero:has(img.dp) img.dp{display:none!important}
+html body #view .hero:has(img.dp)::before{content:"";position:absolute;inset:0 0 auto 0!important;height:88vh;height:88dvh;z-index:-2!important;background:inherit!important;background-size:cover!important;background-position:top center!important;filter:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html body #view .hero:has(img.dp)::after{content:""!important;display:block!important;position:absolute;inset:0!important;z-index:-1!important;pointer-events:none;background:linear-gradient(to bottom,#07060c66 0,transparent 14vh,transparent 30vh,#07060cb3 52vh,#07060cf2 68vh,#07060c 86vh)!important}
+html body #view .hero:has(img.dp) .dbody{justify-content:flex-end!important;padding-top:42vh!important;padding-top:42dvh!important}

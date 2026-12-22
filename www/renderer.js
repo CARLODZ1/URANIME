@@ -1033,7 +1033,7 @@ async function scheduleHtml() {
     const d = new Date(items[0].at * 1000);
     const head = (k === todayK ? 'اليوم · ' : '') + d.toLocaleDateString('ar-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
     return `<h3 style="margin:26px 0 12px">${esc(head)} <span class="mute" style="font-size:13px">(${items.length})</span></h3><div class="grid">`
-      + items.map(x => `<div class="card sch" tabindex="0" data-q="${esc(x.title)}" data-q2="${esc(x.romaji)}"><img loading="lazy" src="${esc(x.img)}" alt=""><p>${esc(x.title)}</p><div class="cm"><span>الحلقة ${esc(x.ep)}</span><b class="rt">${esc(new Date(x.at * 1000).toLocaleTimeString('ar-u-nu-latn', { hour: '2-digit', minute: '2-digit' }))}</b></div></div>`).join('') + '</div>';
+      + items.map(x => `<div class="card sch" tabindex="0" data-q="${esc(x.title)}" data-q2="${esc(x.romaji)}"><img loading="lazy" src="${esc(x.img)}" alt=""><p>${esc(x.title)}</p><div class="cm"><span>الحلقة ${esc(x.ep)}</span><b style="color:var(--a1)">${esc(new Date(x.at * 1000).toLocaleTimeString('ar-u-nu-latn', { hour: '2-digit', minute: '2-digit' }))}</b></div></div>`).join('') + '</div>';
   }).join('');
 }
 /* مطابقة دقيقة: نختار الأنمي الصحيح (نفس الاسم + نفس الموسم) وما نفتحوش أنمي آخر بالغلط */
@@ -1135,8 +1135,9 @@ async function a3rLatest() {
 const witLatestEps = () => witHtml('episode').then(d => siteEpCards(d, 'wit'));
 const a4uLatestEps = () => a4uHtml('episode/').then(d => siteEpCards(d, 'a4u'));
 // أداة 4: Animeify — ما عندوش feed ديال الحلقات: نجيبو آخر أنمي مضاف ونقرا آخر حلقة حقيقية فـ كل واحد
-async function afyLatestEpisodes() {
-  const list = await window.api.ar.list({ latest: true, limit: 26, from: 0 });
+async function afyLatestEpisodes(from = 0, info = {}) {
+  const list = await window.api.ar.list({ latest: true, limit: 26, from });
+  info.n = list.length;
   const res = await Promise.all(list.filter(m => !/movie|film|فيلم/i.test(m.type || '')).slice(0, 22).map(async m => {
     try {
       const eps = (await window.api.ar.episodes(m.id)).filter(e => (e.type || 'Episode') === 'Episode' && parseFloat(e.num) > 0);
@@ -1306,12 +1307,28 @@ async function arMore(reset) {
     if (alOk) { /* تم */ } else if (AF.sec === 'CUSTOM' && !AF.genre) {                        // أنمي أضفته أنت (custom.json)
       fresh = dedupe(await customList(true), AF.seen); AF.done = true;
       if (!fresh.length) { box.innerHTML = '<p class="mute">لم تُضف أي أنمي بعد. افتح الملف وأضف أنمي (يوجد مثال في custom.example.json).</p><button class="primary" id="copen">فتح custom.json</button>'; $('#copen').onclick = () => window.api.custom.open(); }
-    } else if (AF.sec === 'EPS' && !AF.genre) {                         // آخر الحلقات الحقيقية
+    } else if (AF.sec === 'EPS' && !AF.genre && reset) {                // آخر الحلقات الحقيقية
       const list = await latestEpisodes(); if (tk !== AF.token) return;
-      AF.done = true;
+      AF.off = 26;                              // الصفحة الأولى = أحدث 26 أنمي
       store.set('epSeen2', [...new Set([...store.get('epSeen2', []), ...list.map(epKey)])].slice(-3000));
       box.innerHTML = epGridHtml(list);
       AF.list = list; bindCards(); bindEpStatus();
+    } else if (AF.sec === 'EPS' && !AF.genre) {                         // سكرول: حلقات أقدم
+      const have = new Set(AF.list.map(x => (x.akey || epAnimeKey(x.name)) + !!x.dubbed));
+      let older = [];
+      for (let tries = 0; tries < 4 && !older.length && !AF.done; tries++) {
+        const info = {};
+        const page = epMerge([await afyLatestEpisodes(AF.off, info)]);
+        if (tk !== AF.token) return;
+        if (!info.n) { AF.done = true; break; }
+        AF.off += info.n;
+        older = page.filter(x => !have.has(x.akey + !!x.dubbed));
+      }
+      AF.list.push(...older);
+      box.insertAdjacentHTML('beforeend', epFilt(older).map(epCard).join(''));
+      bindCards();
+      cnt.textContent = epFilt(AF.list).length + ' حلقة';
+      return;
     } else if (AF.sec === 'SCHEDULE' && !AF.genre) {                     // جدول الحلقات القادمة
       const html = await scheduleHtml(); if (tk !== AF.token) return;
       AF.done = true; box.innerHTML = `<div style="grid-column:1/-1">${html}</div>`; bindSchedule(box);
@@ -1447,13 +1464,28 @@ async function loadChars(alId, animeId) {
     box.innerHTML = list.slice(0, 12).map(c => `<div class="ch${c.role === 'MAIN' ? ' main' : ''}" title="${esc(c.name)}"><img loading="lazy" src="${esc(c.img)}" alt=""><b>${esc(c.name)}</b><small>${c.role === 'MAIN' ? 'رئيسية' : 'ثانوية'}</small></div>`).join('');
   } catch {}
 }
+/* القصة + الشخصيات: من AniList فقط */
+async function loadAlDetails(m, info) {
+  const el = $('#desc');
+  const al = info || await anilistEps(m).catch(() => null);
+  if (!el || !el.isConnected) return;
+  if (al) loadChars(al.id, m.id);
+  const t = al ? malClean(String(al.desc || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')) : '';
+  el.textContent = t || 'لا توجد قصة لهذا الأنمي في AniList.';
+  if (!t || !translateOn) return;
+  const tr = store.get('tr', {}), k = 'al:' + m.id;
+  try {
+    if (!tr[k]) { tr[k] = await window.api.translate(t); const ks = Object.keys(tr); if (ks.length > 150) delete tr[ks[0]]; store.set('tr', tr); }
+    if (el.isConnected) el.textContent = tr[k];
+  } catch {}
+}
 let epTimer = null, epRefresh = null;
 window.addEventListener('focus', () => { if (epRefresh) epRefresh(); });
 /* ===== AniList: نجيبو عدد الحلقات، نقارنوه مع لي عندنا، ونزيدو الناقصين ===== */
 const alNorm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9؀-ۿ]+/g, '');
 const alSame = (a, b) => { if (!a || !b) return false; if (a === b) return true; const [s, l] = a.length < b.length ? [a, b] : [b, a]; return s.length >= 6 && l.includes(s) && s.length / l.length >= 0.7; };
 async function anilistEps(m, force) {
-  const cache = store.get('al', {}), hit = cache[m.id];
+  const cache = store.get('al2', {}), hit = cache[m.id];
   if (!force && hit && Date.now() - hit.t < 30 * 60e3) return hit.v;
   const names = [m.nameEn, m.name].filter(Boolean);
   const want = names.map(alNorm).filter(Boolean);
@@ -1467,10 +1499,10 @@ async function anilistEps(m, force) {
   if (!a) return null;
   const next = a.nextAiringEpisode || null;
   const aired = next ? next.episode - 1 : (a.status === 'NOT_YET_RELEASED' ? 0 : (a.episodes || 0));
-  const v = { id: a.id, aired, total: a.episodes || 0, next, status: a.status };
+  const v = { id: a.id, desc: a.description || '', aired, total: a.episodes || 0, next, status: a.status };
   cache[m.id] = { t: Date.now(), v };
   const ks = Object.keys(cache); if (ks.length > 150) delete cache[ks[0]];
-  store.set('al', cache);
+  store.set('al2', cache);
   return v;
 }
 function mergeAl(eps, al) {
@@ -1531,12 +1563,10 @@ async function openAr(id, wantEp, extra = {}) {
     view.innerHTML = `<div class="hero" style="background-image:url('${esc(m.poster)}')"><img class="dp" src="${esc(m.poster)}" alt=""><div>${heroTitle(m)}<p class="sub">${esc([m.nameEn, gen].filter(Boolean).join(' · '))}</p><div class="acts"><button class="ghost" id="watch">${I.playc} شاهد الآن</button><button class="ghost" id="fav"></button></div>${arOk(m.score) ? `<div class="hmeta"><b>${esc(m.score)}</b>${arOk(m.season) ? `<span>${esc(m.season)}</span>` : ''}${arOk(m.status) ? `<span>${esc(m.status)}</span>` : ''}</div>` : ''}<div class="chars" id="chars"></div></div></div>`
       + `<div class="sec"><div class="tabs"><button class="on" data-t="eps">الحلقات</button><button data-t="ds">الوصف</button></div>`
       + `<div id="t_eps"><div id="epsbox">${epsInner()}</div><div id="out"></div></div>`
-      + `<div id="t_ds" class="hide"><p class="mute" id="desc">${esc(arOk(m.synopsis) ? m.synopsis : 'لا يوجد وصف.')}</p></div></div>`;
+      + `<div id="t_ds" class="hide"><p class="mute" id="desc">جارٍ جلب القصة…</p></div></div>`;
     $('.wrap').classList.add('hh'); view.scrollTop = 0; $('header').classList.remove('solid');
-    if (translateOn && arOk(m.synopsis) && !/[\u0600-\u06FF]/.test(m.synopsis)) translateDesc({ id: m.id, description: m.synopsis });
     if (!isCustom && !isSd) { const nn = eps.filter(e => !e.missing).map(e => parseFloat(e.num)).filter(n => !isNaN(n)); noteEps(m.id, m.name, nn.length ? Math.max(...nn) : 0, alInfo ? alInfo.aired : 0, 'silent'); }
-    if (alInfo && alInfo.id) loadChars(alInfo.id, m.id);
-    if (!arOk(m.synopsis) && /:/.test(String(m.id))) fillDescFromMal(m);   // أنمي Animeify ما ناخدوش ليه قصة من MAL   // \u0645\u0627 \u0641\u064A\u0647 \u0648\u0635\u0641 \u0645\u0646 \u0627\u0644\u0645\u0635\u062F\u0631 \u2192 \u0646\u062C\u064A\u0628\u0648 \u0645\u0646 MyAnimeList
+    loadAlDetails(m, alInfo);
     const fp = () => ($('#fav').innerHTML = isFavId(m.id) ? starSvg(true) + ' في المفضلة' : I.plus + ' أضف للمفضلة');
     fp();
     $('#fav').onclick = () => { toggleFav({ id: m.id, type: 'ar', name: m.name, poster: m.poster }); fp(); };
@@ -1828,7 +1858,8 @@ document.addEventListener('keydown', (e) => {
       fresh.forEach(x => epNew.add(epKey(x)));
       const box = $('#agrid');
       if (box && AF.sec === 'EPS' && !AF.genre) {            // القسم مفتوح: نحطو الجديد فوق ونعاودو الترتيب
-        AF.list = [...fresh, ...list.filter(x => !fresh.includes(x))];
+        const top = new Set(list.map(x => x.akey + !!x.dubbed));
+        AF.list = [...fresh, ...list.filter(x => !fresh.includes(x)), ...AF.list.filter(x => !top.has((x.akey || epAnimeKey(x.name)) + !!x.dubbed))];
         box.innerHTML = epGridHtml(AF.list); bindCards(); bindEpStatus();
         const c = $('#acount'); if (c) c.textContent = AF.list.length + ' حلقة · آخر تحديث ' + new Date().toLocaleTimeString('ar-u-nu-latn', { hour: '2-digit', minute: '2-digit' });
       }

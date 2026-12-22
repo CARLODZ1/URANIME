@@ -16,6 +16,7 @@
   function catalog(sec, type) { AF.sec = sec; AF.type = type; AF.genre = ''; $('#q').value = ''; loadCatalog(); }
   function go(k) {
     if (k === 'home') catalog('EPS', 'SERIES');
+    else if (k === 'sch') catalog('SCHEDULE', 'SERIES');
     else if (k === 'series') catalog('latest', 'SERIES');
     else if (k === 'movies') catalog('latest', 'MOVIE');
     else if (k === 'genre') { AF.sec = 'latest'; AF.type = 'SERIES'; goGenre(); }
@@ -89,7 +90,7 @@
     dr.innerHTML =
       '<div class="drtitle" style="padding:calc(28px + env(safe-area-inset-top,0px)) 24px 14px;font:22px var(--f-title);direction:ltr;text-align:right">U`RANIME</div>' +
       '<nav>' +
-        [['home', 'الرئيسية', ICON.home], ['series', 'مسلسلات أنمي', TV], ['movies', 'أفلام أنمي', FILM], ['genre', 'أنواع الأنمي', ICON.tag], ['hist', 'متابعة المشاهدة', ICON.clock], ['fav', 'المفضلة', ICON.heart], ['set', 'الإعدادات', GEAR]]
+        [['home', 'الرئيسية', ICON.home], ['sch', 'مواعيد صدور الحلقات', ICON.clock], ['series', 'مسلسلات أنمي', TV], ['movies', 'أفلام أنمي', FILM], ['genre', 'أنواع الأنمي', ICON.tag], ['hist', 'متابعة المشاهدة', ICON.clock], ['fav', 'المفضلة', ICON.heart], ['set', 'الإعدادات', GEAR]]
           .map(([k, n, i]) => '<button data-t="' + k + '" class="' + (current === k ? 'on' : '') + '">' + i + '<span>' + n + '</span></button>').join('') +
       '</nav>' +
       '<div class="drver" style="padding:14px 18px;font-size:12px;opacity:.55;direction:ltr;text-align:center">' + (window.WA_BUILD ? 'v' + window.WA_BUILD.v + ' · build #' + window.WA_BUILD.run + ' · ' + window.WA_BUILD.sha + '<br>' + window.WA_BUILD.date + ' UTC' : 'dev build (no version)') + '</div>';

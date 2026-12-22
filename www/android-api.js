@@ -61,7 +61,7 @@ ipcMain.handle('translate', async (_e, text) => {
 
 // AniList: عدد الحلقات المعروضة (GraphQL)
 ipcMain.handle('anilist:info', async (_e, title) => {
-  const query = 'query($s:String){Page(perPage:6){media(search:$s,type:ANIME,sort:SEARCH_MATCH){id format status episodes title{romaji english native} synonyms nextAiringEpisode{episode airingAt}}}}';
+  const query = 'query($s:String){Page(perPage:6){media(search:$s,type:ANIME,sort:SEARCH_MATCH){id format status episodes description(asHtml:false) title{romaji english native} synonyms nextAiringEpisode{episode airingAt}}}}';
   const r = await fetch('https://graphql.anilist.co', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },

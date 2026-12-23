@@ -551,7 +551,7 @@ function attach(url, s = {}) {
   $$('#p15f').onclick = () => { seekTo(T() + 15); wake(); };
   $$('#peb').onclick = () => epsPanel(pl);
   $$('#pb').onclick = closePlayer;
-  $$('#pn').onclick = () => { const n = $('.eps button.on'), nx = n && n.nextElementSibling; closePlayer(); nx && nx.click(); };
+  $$('#pn').onclick = () => { const n = $('.eps button.on'), nx = n && n.nextElementSibling; closePlayer(); if (nx) { window.waAuto = true; const h = $('#svp header span'); if (h) h.textContent = nx.textContent.trim(); nx.click(); } };
   let tm; const wake = () => { pl.classList.remove('idle'); clearTimeout(tm); tm = setTimeout(() => pl.classList.add('idle'), 3000); };
   pl.onmousemove = wake; wake();
   pl.onclick = (e) => { if (e.target === pl) closePlayer(); };
@@ -874,9 +874,12 @@ async function siteServers(kind, epUrl) {
 const a4uServers = (u) => siteServers('a4u', u);
 async function witMatch(m) {
   const ks = keysOf(m);
-  for (const q of [m.nameEn, m.name].filter(Boolean)) {
+  const names = [m.nameEn, m.name].filter(Boolean), aks = names.map(epAnimeKey).filter(Boolean);
+  // نجربو الاسم كامل، ومن بعد بلا الموسم/العنوان الفرعي
+  const queries = [...new Set([...names, ...names.map(n => epBaseName(n)), ...names.map(n => n.split(/[:\-–(]/)[0].trim())])].filter(q => q && q.length > 2);
+  for (const q of queries) {
     const r = await witSearch(q);
-    const hit = r.find(x => keysOf(x).some(k => ks.includes(k)));
+    const hit = r.find(x => keysOf(x).some(k => ks.includes(k))) || r.find(x => aks.some(k => epSame(k, epAnimeKey(x.name))));
     if (hit) return hit;
   }
   return null;
@@ -994,6 +997,15 @@ async function crossButtons({ names, ep, skip = [], have = new Set() }) {
   })(), 20000).catch(() => []));
   return lists.flat().filter(b => !have.has(b.u) && (have.add(b.u), true));
 }
+/* نلقاو نفس الخادم فـ الحلقة الجاية (نفس الاسم، وإلا نفس الموقع) */
+function sameServer(btns, pref) {
+  const exact = btns.find(x => x.t === pref); if (exact || !pref) return exact;
+  const want = pref.split(' · '); if (want.length < 2) return null;
+  const host = want[want.length - 1];
+  let best = null, score = 0;
+  btns.forEach(x => { const p = x.t.split(' · '); if (p[0] !== want[0] || p[p.length - 1] !== host) return; const n = p.filter(w => want.includes(w)).length; if (n > score) { best = x; score = n; } });
+  return best;
+}
 function streamsHtml(btns) {
   const ok = btns.filter(b => b.try).slice(0, 30);
   if (ok.length >= 2) btns.unshift({ t: '@@bolt@@ تشغيل تلقائي (أول خادم يعمل داخل المشغّل)', f: async () => {
@@ -1022,19 +1034,56 @@ const AR_TYPES = [['SERIES', 'مسلسلات'], ['MOVIE', 'أفلام'], ['OVA',
 const AR_PAGE = 48;
 
 /* ===== جدول الحلقات القادمة (7 أيام) — من AniList، والضغط على أنمي كيقلب عليه فـ المصادر ===== */
+/* مواعيد WitAnime: نلقاو رابط الصفحة من الرئيسية، ونقراو أسماء الأيام والأنميات بالترتيب */
+const WD = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const hamza = (t) => String(t || '').replace(/[أإآ]/g, 'ا').trim();
+function parseWitSchedule(doc) {
+  const days = new Map(); let day = -1;
+  doc.querySelectorAll('h1,h2,h3,h4,h5,button,a').forEach((el) => {
+    if (el.closest('header,footer,nav')) return;
+    const href = el.tagName === 'A' ? el.getAttribute('href') || '' : '';
+    const text = hamza(el.textContent);
+    const d = text.length < 30 ? WD.findIndex((w) => text.includes(hamza(w))) : -1;
+    if (d >= 0) { day = d; return; }
+    if (day < 0 || !/\/anime\/[^/]+/.test(href)) return;
+    const box = el.closest('.anime-card-container, article, li') || el;
+    const name = ((box.querySelector('h3') || el).textContent || '').trim() || (box.querySelector('img') || {}).alt || '';
+    if (!name) return;
+    if (!days.has(day)) days.set(day, new Map());
+    const list = days.get(day), url = abs(href), old = list.get(url);
+    list.set(url, { title: old ? old.title : name, img: (old && old.img) || imgOf(box) });
+  });
+  return days;
+}
+async function witScheduleHtml() {
+  const home = await witHtml(WIT);
+  const link = [...home.querySelectorAll('a[href]')].find((a) => /مواعيد/.test(a.textContent) || /schedule|%d9%85%d9%88%d8%a7%d8%b9%d9%8a%d8%af|مواعيد/i.test(a.getAttribute('href')));
+  if (!link) return '';
+  const days = parseWitSchedule(await witHtml(abs(link.getAttribute('href'))));
+  const today = new Date().getDay();
+  const order = [0, 1, 2, 3, 4, 5, 6].map((i) => (today + i) % 7).filter((d) => days.has(d));
+  if (!order.length) return '';
+  const chev = '<svg class="schev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';
+  return '<div class="sched"><h2>مواعيد صدور الحلقات</h2><p class="mute">المصدر: WitAnime</p>' + order.map((d) =>
+    `<h3>${d === today ? 'اليوم، ' : ''}${WD[d]}</h3><div class="stcard">`
+    + [...days.get(d).values()].map((x) => `<button type="button" class="sch schrow" data-q="${esc(x.title)}" data-q2="${esc(x.title)}">${x.img ? `<img loading="lazy" src="${esc(x.img)}" alt="">` : ''}<span><b>${esc(x.title)}</b></span>${chev}</button>`).join('') + '</div>').join('') + '</div>';
+}
 async function scheduleHtml() {
+  const wit = await witScheduleHtml().catch(() => '');
+  if (wit) return wit;
   const list = await window.api.schedule(7);
   if (!list.length) return '<p class="mute">لا يتوفر جدول للحلقات حالياً.</p>';
   const dayKey = (t) => { const d = new Date(t * 1000); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
   const todayK = dayKey(Date.now() / 1000);
   const days = new Map();
   list.forEach(x => { const k = dayKey(x.at); if (!days.has(k)) days.set(k, []); days.get(k).push(x); });
-  return [...days.entries()].map(([k, items]) => {
+  const chev = '<svg class="schev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';
+  return '<div class="sched"><h2>مواعيد صدور الحلقات</h2><p class="mute">المصدر: AniList (تعذّر جلب WitAnime)</p>' + [...days.entries()].map(([k, items]) => {
     const d = new Date(items[0].at * 1000);
-    const head = (k === todayK ? 'اليوم · ' : '') + d.toLocaleDateString('ar-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
-    return `<h3 style="margin:26px 0 12px">${esc(head)} <span class="mute" style="font-size:13px">(${items.length})</span></h3><div class="grid">`
-      + items.map(x => `<div class="card sch" tabindex="0" data-q="${esc(x.title)}" data-q2="${esc(x.romaji)}"><img loading="lazy" src="${esc(x.img)}" alt=""><p>${esc(x.title)}</p><div class="cm"><span>الحلقة ${esc(x.ep)}</span><b style="color:var(--a1)">${esc(new Date(x.at * 1000).toLocaleTimeString('ar-u-nu-latn', { hour: '2-digit', minute: '2-digit' }))}</b></div></div>`).join('') + '</div>';
-  }).join('');
+    const head = (k === todayK ? 'اليوم، ' : '') + d.toLocaleDateString('ar-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
+    return `<h3>${esc(head)}</h3><div class="stcard">`
+      + items.map(x => `<button type="button" class="sch schrow" data-q="${esc(x.title)}" data-q2="${esc(x.romaji)}"><img loading="lazy" src="${esc(x.img)}" alt=""><span><b>${esc(x.title)}</b><small>الحلقة ${esc(x.ep)}</small></span><em>${esc(new Date(x.at * 1000).toLocaleTimeString('ar-u-nu-latn', { hour: '2-digit', minute: '2-digit' }))}</em>${chev}</button>`).join('') + '</div>';
+  }).join('') + '</div>';
 }
 /* مطابقة دقيقة: نختار الأنمي الصحيح (نفس الاسم + نفس الموسم) وما نفتحوش أنمي آخر بالغلط */
 const _seasonOf = (t) => {
@@ -1284,13 +1333,21 @@ function arQuery() {
 const isMovie = (m) => !!m.movie || /movie|film|فيلم/i.test(m.type || '');
 const mixIn = (a, b) => { const out = []; for (let i = 0; i < Math.max(a.length, b.length); i++) { if (a[i]) out.push(a[i]); if (b[i]) out.push(b[i]); } return out; };
 
+/* تحميل تلقائي: كي نقربو من تحت الصفحة نجيبو الدفعة الجاية */
+let moreIO = null;
+function watchMore() {
+  const el = $('#amore'); if (moreIO) moreIO.disconnect(); if (!el) return;
+  moreIO = new IntersectionObserver((es) => { if (es.some(x => x.isIntersecting) && el.isConnected && !el.disabled) { moreIO.disconnect(); arMore(); } }, { rootMargin: '600px' });
+  moreIO.observe(el.parentElement);
+}
 async function arMore(reset) {
   if (AF.busy || (AF.done && !reset)) return;
   if (reset) { AF.list = []; AF.seen = newSeen(); AF.off = 0; AF.done = false; AF.token++; AF.alFail = false; }
   const tk = AF.token; AF.busy = true;
   const box = $('#agrid'), btn = $('#amore'), cnt = $('#acount');
   if (!box) { AF.busy = false; return; }
-  btn.textContent = 'جارٍ التحميل…'; btn.disabled = true;
+  btn.textContent = 'جارٍ التحميل…'; btn.disabled = true; btn.classList.remove('retry');
+  let failed = false;
   if (reset) box.innerHTML = '<p class="mute">جارٍ التحميل…</p>';
   try {
     let fresh = [], alOk = false;
@@ -1357,10 +1414,10 @@ async function arMore(reset) {
     if (!AF.list.length && AF.sec !== 'CUSTOM' && !(['DUBBED', 'SCHEDULE', 'EPS'].includes(AF.sec) && !AF.genre)) box.innerHTML = '<p class="mute">لا توجد نتائج لهذا الفلتر.</p>';
     bindCards();
     cnt.textContent = AF.sec === 'SCHEDULE' && !AF.genre ? 'الأسبوع القادم' : AF.sec === 'EPS' && !AF.genre ? epFilt(AF.list).length + ' حلقة' : AF.list.length + ' أنمي';
-  } catch (e) { if (tk === AF.token) box.insertAdjacentHTML('beforeend', '<p class="mute">خطأ: ' + esc(errMsg(e)) + '</p>'); }
+  } catch (e) { failed = true; if (tk === AF.token) box.insertAdjacentHTML('beforeend', '<p class="mute">خطأ: ' + esc(errMsg(e)) + '</p>'); }
   finally {
     AF.busy = false;
-    if (tk === AF.token) { btn.disabled = false; btn.textContent = AF.done ? 'لا يوجد المزيد' : 'تحميل المزيد'; btn.classList.toggle('hide', AF.done); }
+    if (tk === AF.token) { btn.disabled = false; btn.textContent = failed ? 'أعد المحاولة' : ''; btn.classList.toggle('retry', failed); btn.classList.toggle('hide', AF.done); if (!failed && !AF.done) watchMore(); }
   }
 }
 
@@ -1383,7 +1440,7 @@ async function arLoadCatalog(search) {
       <div class="dd" id="fgenre"><button type="button" class="ddb"><span class="ddt">كل التصنيفات</span><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><div class="ddl" hidden><button type="button" data-v="">كل التصنيفات</button>${AR_GENRES.map(([n, v]) => `<button type="button" data-v="${esc(v)}">${esc(n)}</button>`).join('')}</div></div>
       <span class="mute" id="acount"></span></div>
     <div class="grid" id="agrid"></div>
-    <div style="text-align:center;margin-top:26px"><button class="primary" id="amore">تحميل المزيد</button></div></div>`;
+    <div style="text-align:center;margin-top:26px"><button class="primary" id="amore"></button></div></div>`;
   $('.wrap').classList.add('hh'); view.scrollTop = 0; $('header').classList.remove('solid');
   /* قائمة التصنيفات (بستايل التطبيق، بلا scroll: شبكة بعدة أعمدة) */
   (() => {
@@ -1392,7 +1449,7 @@ async function arLoadCatalog(search) {
     const paint = () => { const b = [...ddl.children].find(x => x.dataset.v === val) || ddl.children[0]; ddt.textContent = b.textContent; [...ddl.children].forEach(x => x.classList.toggle('on', x === b)); dd.classList.toggle('has', !!val); };
     Object.defineProperty(dd, 'value', { get: () => val, set: (v) => { val = v || ''; paint(); } });
     const close = () => { ddl.hidden = true; dd.classList.remove('open'); };
-    ddb.onclick = (e) => { e.stopPropagation(); const o = ddl.hidden; document.querySelectorAll('.dd .ddl').forEach(l => { l.hidden = true; }); ddl.hidden = !o; dd.classList.toggle('open', o); };
+    ddb.onclick = () => window.waGenres();
     ddl.onclick = (e) => { const b = e.target.closest('button[data-v]'); if (!b) return; val = b.dataset.v; paint(); close(); dd.dispatchEvent(new Event('change')); };
     document.addEventListener('click', (e) => { if (!dd.isConnected) return; if (!dd.contains(e.target)) close(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
@@ -1517,13 +1574,28 @@ function mergeAl(eps, al) {
   return { eps: out, added };
 }
 
+/* نسخة ثابتة لأنميات المفضلة: الاسم + البوستر + روابط صفحات الحلقات (ماشي روابط الفيديو) */
+const getSnap = (id) => (isFavId(id) ? store.get('snap', {})[id] : null);
+function saveSnap(m, eps) {
+  const all = store.get('snap', {}), old = all[m.id];
+  all[m.id] = { m: old ? old.m : { ...m }, eps: eps.filter(e => !e.missing) };
+  Object.keys(all).forEach(k => { if (!isFavId(k)) delete all[k]; });
+  store.set('snap', all);
+}
+function mergeSnap(eps, sn) {
+  const byNum = new Map(eps.map(e => [String(e.num), e]));
+  sn.eps.forEach(s => { const e = byNum.get(String(s.num)); byNum.set(String(s.num), e ? { ...s, ...e } : s); });
+  return [...byNum.values()].sort((a, b) => parseFloat(a.num) - parseFloat(b.num));
+}
 async function openAr(id, wantEp, extra = {}) {
   say('جارٍ التحميل…');
   try {
     const isWit = String(id).startsWith('wit:'), isA4u = String(id).startsWith('a4u:'), isCustom = String(id).startsWith('custom:'), isSd = String(id).startsWith('sd:'), sdId = isSd ? String(id).slice(3) : '';
     if (isCustom && !arCache.has(id)) { await customList(); if (!arCache.has(id)) await dubbedRemote(); }
     if (isSd && !arCache.has(id)) { const d = await window.api.dub.detail(sdId).catch(() => null); if (d) arCache.set(id, d); }
-    const m = (isCustom || isSd) ? arCache.get(id) : isWit ? await witDetails(id) : isA4u ? await a4uDetails(id) : await arDetails(id);
+    const sn = getSnap(id);
+    let m = (isCustom || isSd) ? arCache.get(id) : await (isWit ? witDetails(id) : isA4u ? a4uDetails(id) : arDetails(id)).catch(e => { if (!sn) throw e; return null; });
+    if (sn) { m = { ...sn.m, ...(m || {}), name: sn.m.name, nameEn: sn.m.nameEn, poster: sn.m.poster }; arCache.set(id, m); }
     if (!m) throw new Error(isSd ? 'تعذّر جلب هذا الأنمي المدبلج' : 'لم يعد هذا الأنمي موجوداً');
     // القصة والتقييم من Animeify: إلا ناقصين نجيبوهم من البحث ديالو (بنفس الـ id)
     if (!/:/.test(String(id)) && (!arOk(m.synopsis) || !arOk(m.score))) {
@@ -1538,13 +1610,15 @@ async function openAr(id, wantEp, extra = {}) {
     let sdMovie = false;
     if (isCustom) eps = m.episodes.map((e, i) => ({ num: String(e.num ?? i + 1), custom: e }));
     else if (isSd) { const r = await window.api.dub.episodes(sdId).catch(() => ({ eps: [] })); sdMovie = !!r.movie; eps = (r.eps || []).map(e => ({ num: e.num, orig: e.orig, sd: e.id })); }
-    else if (isWit) eps = (await witEpisodes(id)).map(e => ({ num: e.num, wit: e.url }));
-    else if (isA4u) eps = (await a4uEpisodes(id)).map(e => ({ num: e.num, a4u: e.url }));
+    else if (isWit) eps = (await witEpisodes(id).catch(e => { if (!sn) throw e; return []; })).map(e => ({ num: e.num, wit: e.url }));
+    else if (isA4u) eps = (await a4uEpisodes(id).catch(e => { if (!sn) throw e; return []; })).map(e => ({ num: e.num, a4u: e.url }));
     else {
       eps = await window.api.ar.episodes(id).catch(() => []);
       witP = witMatch(m).then(w => (w ? witEpisodes(w.id) : [])).catch(() => []);   // نفس الأنمي في WitAnime (إن وُجد) كسيرفرات إضافية
       if (!eps.length) eps = (await witP).map(e => ({ num: e.num, wit: e.url }));
     }
+    if (sn) eps = mergeSnap(eps, sn);
+    if (isFavId(id)) saveSnap(m, eps);
     if (alP) { alInfo = await alP; const mg = mergeAl(eps, alInfo); eps = mg.eps; alAdded = mg.added; }
     // الحلقة المطلوبة من «آخر الحلقات»: نقارنو بالرقم، وإلا ما كانتش فالقائمة نزيدوها ونقلبو عليها فالمصادر الأخرى
     let want = null;
@@ -1569,13 +1643,14 @@ async function openAr(id, wantEp, extra = {}) {
     loadAlDetails(m, alInfo);
     const fp = () => ($('#fav').innerHTML = isFavId(m.id) ? starSvg(true) + ' في المفضلة' : I.plus + ' أضف للمفضلة');
     fp();
-    $('#fav').onclick = () => { toggleFav({ id: m.id, type: 'ar', name: m.name, poster: m.poster }); fp(); };
+    $('#fav').onclick = () => { toggleFav({ id: m.id, type: 'ar', name: m.name, poster: m.poster }); if (isFavId(m.id)) saveSnap(m, eps); fp(); };
     view.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
       view.querySelectorAll('.tabs button').forEach(x => x.classList.remove('on')); b.classList.add('on');
       $('#t_eps').classList.toggle('hide', b.dataset.t !== 'eps'); $('#t_ds').classList.toggle('hide', b.dataset.t !== 'ds');
     });
     const bindEps = () => view.querySelectorAll('.eps button').forEach(b => b.onclick = async () => {
       const e = eps[b.dataset.i]; selNum = e.num;
+      const auto = window.waAuto; window.waAuto = false;
       if (e.missing) {   // حلقة من AniList ما لقيناش ليها روابط
         view.querySelectorAll('.eps button').forEach(x => x.classList.remove('on')); b.classList.add('on');
         $('#out').innerHTML = `<p class="mute">${e.upcoming ? 'الحلقة ' + esc(e.num) + ' لم تُعرض بعد — ' + esc(new Date(e.at * 1000).toLocaleString('ar')) : 'الحلقة ' + esc(e.num) + ' موجودة لكن لم نعثر لها على روابط في المصادر حالياً.'}</p>`;
@@ -1607,9 +1682,12 @@ async function openAr(id, wantEp, extra = {}) {
         if (extra.a3r && String(e.num) === String(wantEp)) btns.push(...await a3rButtons(extra.a3r).catch(() => []));
         if (!b.classList.contains('on')) return;
       }
-      if (!btns.length) return (out.innerHTML = '<p class="mute">لا توجد روابط لهذه الحلقة حالياً. جرّب حلقة أخرى.</p>');
+      // Anime3rb محمي (Cloudflare): نفتحوه فـ المتصفح على صفحة البحث
+      btns.push({ t: 'Anime3rb · بحث فـ الموقع (يتحل فـ المتصفح)', f: () => window.api.openExternal(A3R + 'search?q=' + encodeURIComponent(m.nameEn || m.name)) });
       out.innerHTML = streamsHtml(btns);
-      out.querySelectorAll('.streams button').forEach(sb => sb.onclick = () => btns[sb.dataset.i].f());
+      if (!btns.some(x => x.t.startsWith('WitAnime'))) out.insertAdjacentHTML('beforeend', '<p class="mute">WitAnime: ما لقيناش خوادم لهاد الحلقة.</p>');
+      out.querySelectorAll('.streams button').forEach(sb => sb.onclick = () => { store.set('srv', btns[sb.dataset.i].t); btns[sb.dataset.i].f(); });
+      if (auto) { const x = sameServer(btns, store.get('srv', '')); if (x) x.f(); else toast('نفس الخادم ما كانش فـ هاد الحلقة، اختار واحد آخر'); }
       window.waWarm && window.waWarm(eps[+b.dataset.i + 1]);   // روابط الحلقة الجاية فـ الخلفية
     });
     bindEps();

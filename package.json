@@ -1,6 +1,6 @@
 {
   "name": "wayanime-android",
-  "version": "1.3.0",
+  "version": "2.6.0",
   "private": true,
   "description": "WayAnime Android (Capacitor)",
   "dependencies": {
@@ -10,5 +10,8 @@
     "@capacitor/core": "^6.2.0",
     "@capacitor/screen-orientation": "^6.0.2",
     "@capacitor/status-bar": "^6.0.1"
+  },
+  "scripts": {
+    "postinstall": "node tools/make-catalog.js"
   }
 }

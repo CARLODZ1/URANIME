@@ -60,7 +60,6 @@
     page.replaceChildren(box);
     box.querySelectorAll('.cwc').forEach(card => {
       const c = items[card.dataset.i];
-      if (c.src) video(card, c);
       card.onclick = () => { resume = c.t ? { id: c.id, ep: c.ep, t: c.t } : null; c.type && c.type !== 'ar' ? openMeta(c.type, c.id) : openAr(c.id, c.ep); };
     });
   }

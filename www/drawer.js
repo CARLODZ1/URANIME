@@ -16,6 +16,7 @@
   function catalog(sec, type) { AF.sec = sec; AF.type = type; AF.genre = ''; $('#q').value = ''; loadCatalog(); }
   function go(k) {
     if (k === 'home') catalog('EPS', 'SERIES');
+    else if (k === 'all') window.waAnimeList();
     else if (k === 'sch') catalog('SCHEDULE', 'SERIES');
     else if (k === 'series') catalog('latest', 'SERIES');
     else if (k === 'movies') catalog('latest', 'MOVIE');
@@ -90,7 +91,7 @@
     dr.innerHTML =
       '<div class="drtitle" style="padding:calc(28px + env(safe-area-inset-top,0px)) 24px 14px;font:22px var(--f-title);direction:ltr;text-align:right">U`RANIME</div>' +
       '<nav>' +
-        [['home', 'الرئيسية', ICON.home], ['sch', 'مواعيد صدور الحلقات', ICON.clock], ['series', 'مسلسلات أنمي', TV], ['movies', 'أفلام أنمي', FILM], ['genre', 'أنواع الأنمي', ICON.tag], ['hist', 'متابعة المشاهدة', ICON.clock], ['fav', 'المفضلة', ICON.heart], ['set', 'الإعدادات', GEAR]]
+        [['home', 'الرئيسية', ICON.home], ['sch', 'مواعيد صدور الحلقات', ICON.clock], ['all', 'قائمة الأنمي', ICON.tag], ['series', 'مسلسلات أنمي', TV], ['movies', 'أفلام أنمي', FILM], ['genre', 'أنواع الأنمي', ICON.tag], ['hist', 'متابعة المشاهدة', ICON.clock], ['fav', 'المفضلة', ICON.heart], ['set', 'الإعدادات', GEAR]]
           .map(([k, n, i]) => '<button data-t="' + k + '" class="' + (current === k ? 'on' : '') + '">' + i + '<span>' + n + '</span></button>').join('') +
       '</nav>' +
       '<div class="drver" style="padding:14px 18px;font-size:12px;opacity:.55;direction:ltr;text-align:center">' + (window.WA_BUILD ? 'v' + window.WA_BUILD.v + ' · build #' + window.WA_BUILD.run + ' · ' + window.WA_BUILD.sha + '<br>' + window.WA_BUILD.date + ' UTC' : 'dev build (no version)') + '</div>';
@@ -106,7 +107,7 @@
     const q = $('#q'); if (q && q.placeholder) q.placeholder = q.placeholder.replace(/\s*\(Ctrl\+K\)/i, '');
     // تفويض على document (capture): كيخدم حتى إلا تعاود بناء الهيدر، وبلا ما يتأثر بترتيب السكريبتات
     const toggle = (e) => {
-      const t = e.target && e.target.closest && e.target.closest('.brand');
+      const t = e.target && e.target.closest && e.target.closest('#drbtn');
       if (!t) return;
       e.preventDefault(); e.stopPropagation();
       document.body.classList.contains('dr-open') ? close() : open();
@@ -136,11 +137,8 @@
     if (!chip()) { const h = $('#nHome'); if (h) h.click(); await waitFor(chip, 10000); }
     const c = chip(); if (c) c.click();
   }
-  async function goGenre() {
-    if (!$('#fgenre')) { const h = $('#nHome'); if (h) h.click(); await waitFor(() => $('#fgenre'), 10000); }
-    const dd = $('#fgenre'); if (!dd) return;
-    dd.scrollIntoView({ block: 'center' });
-    setTimeout(() => { const b = dd.querySelector('.ddb'); if (b && dd.querySelector('.ddl').hidden) b.click(); }, 250);
+  function goGenre() {
+    window.waGenres();
   }
 
   function cbBuild() {

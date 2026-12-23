@@ -137,3 +137,38 @@ html body #view .hero:has(img.dp) img.dp{display:none!important}
 html body #view .hero:has(img.dp)::before{content:"";position:absolute;inset:0 0 auto 0!important;height:88vh;height:88dvh;z-index:-2!important;background:inherit!important;background-size:cover!important;background-position:top center!important;filter:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html body #view .hero:has(img.dp)::after{content:""!important;display:block!important;position:absolute;inset:0!important;z-index:-1!important;pointer-events:none;background:linear-gradient(to bottom,#07060c66 0,transparent 14vh,transparent 30vh,#07060cb3 52vh,#07060cf2 68vh,#07060c 86vh)!important}
 html body #view .hero:has(img.dp) .dbody{justify-content:flex-end!important;padding-top:42vh!important;padding-top:42dvh!important}
+
+/* ===== المسلسلات والأفلام والأنواع: نفس شكل بوسترات آخر الحلقات ===== */
+html body #view .grid .card{position:relative;padding:0!important;overflow:hidden;border-radius:0!important}
+html body #view .grid .card::before,html body #view .grid .card::after{border-radius:0!important}
+html body #view .grid .card .cm{display:none!important}
+html body #view .grid .card img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;margin:0!important;border-radius:0!important}
+html body #view .grid .card>p{position:absolute;left:0!important;right:0!important;top:auto!important;bottom:0!important;width:auto!important;height:auto!important;transform:none!important;margin:0!important;padding:90px 9px 18px!important;border:0!important;border-radius:0!important;background:linear-gradient(transparent,#000000b3 45%,#000000fa)!important}
+html body #view .grid .card .badge{border-radius:0!important}
+html body #view #ggrid{margin-top:14px}
+
+/* ===== مواعيد الحلقات: نفس ديزاين الإعدادات ===== */
+html body #view .sched{direction:rtl;text-align:right}
+html body #view .sched h2{margin:4px 4px 8px;font-size:22px}
+html body #view .sched h3{margin:18px 6px 10px;font-size:16px}
+html body #view .sched .stcard{background:#141416;border:1px solid #232326;border-bottom-width:3px;border-radius:22px;padding:6px 0}
+html body #view .sched .schrow{display:flex;align-items:center;gap:12px;width:100%;height:auto;min-height:68px;padding:8px 14px;background:none;border:0;border-radius:0;color:#fff;text-align:right}
+html body #view .sched .schrow img{width:40px;height:56px;object-fit:cover;border-radius:10px;flex:none}
+html body #view .sched .schrow span{flex:1;min-width:0}
+html body #view .sched .schrow b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body #view .sched .schrow small{display:block;margin-top:2px;font-size:12px;color:#8a8a92}
+html body #view .sched .schrow em{font-style:normal;font-size:13px;color:var(--a1);direction:ltr}
+html body #view .sched .schev{width:20px;height:20px;flex:none;fill:none;stroke:var(--a1);stroke-width:2.3}
+
+/* زر القائمة الجانبية (اللوغو ما عادش يفتحها) */
+html body header #drbtn{position:absolute;right:14px;top:calc(env(safe-area-inset-top,0px) + 8px);width:40px;height:40px;padding:8px;display:flex;align-items:center;justify-content:center;background:none;border:0;color:#fff;z-index:2}
+html body header #drbtn svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+
+/* أيقونة القائمة بنفس ستايل باقي الأيقونات */
+html body header #drbtn svg{width:24px;height:24px;fill:none!important;stroke:url(#ag)!important;stroke-width:2.3!important;stroke-linecap:butt!important;stroke-linejoin:miter!important}
+
+html body #view #alFind{width:100%;box-sizing:border-box;margin:0 0 12px;height:44px;padding:0 16px;border-radius:14px;border:1px solid #232326;background:#141416;color:#fff;font-size:15px}
+
+/* بلا زر «تحميل المزيد»: يبان غير كي يكون يحمّل ولا صرا خطأ */
+html body #view #amore:not(:disabled):not(.retry){visibility:hidden}
+html body #view #amore:disabled{background:none;border:0;color:#8a8a92}

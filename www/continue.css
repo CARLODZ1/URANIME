@@ -11,3 +11,8 @@
 .cwi b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cwi small{font-size:12px;color:#c9c4ff}
 .cwc i{position:absolute;bottom:0;right:0;height:3px;background:var(--a1)}
+
+/* البوستر كامل وثابت */
+html body #cw .cwr{grid-template-columns:repeat(2,minmax(0,1fr))}
+html body #cw .cwc{aspect-ratio:2/3;height:auto}
+html body #cw .cwc img{animation:none;transform:none}

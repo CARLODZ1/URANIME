@@ -60,13 +60,13 @@ function heroTitle(m) {
     const sl = logoSlug(t); if (sl) urls.push('assets/logos/' + sl + '.png');
   });
   const nm = esc(m && m.name);
-  return urls.length ? `<h2 class="hlogo" data-logo="${esc([...new Set(urls)].join('|'))}" data-name="${nm}">${nm}</h2>` : `<h2>${nm}</h2>`;
+  return `<h2 class="hlogo" data-logo="${esc([...new Set(urls)].join('|'))}" data-name="${nm}" data-en="${esc((m && m.nameEn) || '')}">${nm}</h2>`;
 }
 function applyLogos(root) {
   root.querySelectorAll('h2.hlogo[data-logo]').forEach((h) => {
-    const urls = h.dataset.logo.split('|').filter(Boolean); h.removeAttribute('data-logo');
+    const urls = (h.dataset.logo || '').split('|').filter(Boolean); h.removeAttribute('data-logo');
     const next = (i) => {
-      if (i >= urls.length) return;
+      if (i >= urls.length) { if (window.waWikiLogo) window.waWikiLogo(h.dataset.en || h.dataset.name).then((u) => { if (!u) return; urls.push(u); next(i); }); return; }
       const im = new Image(); im.alt = h.dataset.name || '';
       im.onload = () => { if (!h.isConnected || im.naturalWidth < 40) return next(i + 1); h.textContent = ''; h.title = im.alt; h.classList.add('has'); h.appendChild(im); };
       im.onerror = () => next(i + 1);

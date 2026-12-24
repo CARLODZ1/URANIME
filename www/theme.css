@@ -1,0 +1,33 @@
+/* ===== المظهر الداكن + إصلاح ألوان الإعدادات ===== */
+html[data-th="dark"]{--bg:#0f1014;--panel:#1a1c22;--panel2:#24262e;--line:#2e313a;--text:#f2f3f7;--mute:#9a9fac;color-scheme:dark}
+html body #stp .stabout p,html body #stp .stabout b{color:var(--text)}
+html body #stp .stabout small,html body #stp .strow em{color:var(--mute)}
+html body #stp .strow svg,html body #stp #stBack svg{color:var(--a1)}
+html[data-th="dark"] body :is(.chip,.ddb,.eps button,#cb,#view #alFind,.dz-ch,.dz-new,.dz-h button.dz-open),
+html[data-th="dark"] body #view .grid .card,html[data-th="dark"] body #view .card.ecard,html[data-th="dark"] body #view .sched .stcard,html[data-th="dark"] body #stp .stcard,html[data-th="dark"] body #dr nav button,html[data-th="dark"] body #dzNav{background:var(--panel)!important;color:var(--text)!important}
+html[data-th="dark"] body .chip.on,html[data-th="dark"] body .eps button.on{background:var(--a1)!important;color:#fff!important}
+html[data-th="dark"] body header #drbtn,html[data-th="dark"] body #dlTop{background:var(--panel);border-color:var(--line)}
+html[data-th="dark"] body #sm :is(.smin,.smpanel,.smfoot,.smempty .ic,.smempty button){background:var(--panel)!important;color:var(--text)!important;border-color:var(--line)}
+html[data-th="dark"] body #sm :is(input,h4,b){color:var(--text)!important}
+html body #dzNav .dz-s,html body .chip.on,html body .eps button.on{background:var(--a1)!important}
+html body .dz-play,html body #view .hero #watch{background:transparent!important;border:2px solid var(--a1)!important;box-shadow:none!important;box-sizing:border-box}
+html body .dz-play::after{content:""!important;display:block!important;border-left:12px solid var(--a1);border-block:7px solid transparent;margin-left:3px}
+html body .dz-ban .dz-play,html body #view .hero #watch{border-color:#fff!important;background:#ffffff1f!important}
+html body .dz-ban .dz-play::after{border-left-color:#fff}
+html body #view .hero #watch svg{display:block!important;fill:#fff!important;stroke:#fff!important}
+/* زر بلاي بنمط أيقونات التطبيق */
+html body .dz-play,html body #view .hero #watch,html body .dz-ban .dz-play{background:transparent!important;border:0!important;box-shadow:none!important}
+html body .dz-play::after,html body #view .hero #watch::after,html body .dz-ban .dz-play::after,html body #view .hero #watch svg{display:none!important}
+html body .dz-play::before,html body #view .hero #watch::before,html body .dz-ban .dz-play::before{content:""!important;display:block!important;position:static!important;width:100%!important;height:100%!important;margin:0!important;border:0!important;background:linear-gradient(135deg,var(--a1) 35%,#d9d5ff)!important;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%223.6%22%3E%3Cpath%20d%3D%22M24%204A20%2020%200%200%201%2043.700%2027.500M40%2036A20%2020%200%200%201%209%2037M5.500%2031.500A20%2020%200%200%201%2018%205%22/%3E%3Cpath%20d%3D%22M19%2015.500L33%2024L19%2032.500Z%22%20fill%3D%22%23000%22%20stroke%3D%22none%22/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%223.6%22%3E%3Cpath%20d%3D%22M24%204A20%2020%200%200%201%2043.700%2027.500M40%2036A20%2020%200%200%201%209%2037M5.500%2031.500A20%2020%200%200%201%2018%205%22/%3E%3Cpath%20d%3D%22M19%2015.500L33%2024L19%2032.500Z%22%20fill%3D%22%23000%22%20stroke%3D%22none%22/%3E%3C/svg%3E") center/contain no-repeat}
+html body #wBack{display:grid;place-items:center;padding:0;width:42px;height:42px}
+html body #wBack{display:grid!important;place-items:center!important;padding:0!important}
+html body #wBack svg{margin:0!important;position:static!important;transform:none!important;width:22px!important;height:22px!important}
+html body:has(#view .hero img.dp):not(.wa-fs) #dback{display:grid}
+body:has(#view .sec.open) #dback{display:none!important}
+html body #dback{place-items:center;padding:0!important;line-height:1;font-size:0!important}html body #dback::before{content:"";width:22px;height:22px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-width=%272.4%27%3E%3Cpath d=%27M5 12h14M13 6l6 6-6 6%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-width=%272.4%27%3E%3Cpath d=%27M5 12h14M13 6l6 6-6 6%27/%3E%3C/svg%3E") center/contain no-repeat}
+html body #dback{place-content:center!important;place-items:center!important}
+/* زر الرجوع بنمط أيقونات التطبيق */
+html body #dback{background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;width:44px!important;height:44px!important}
+html body #dback::before{content:""!important;width:40px!important;height:40px!important;background:linear-gradient(135deg,var(--a1) 35%,#d9d5ff)!important;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%223.6%22%3E%3Cpath%20d%3D%22M24%204A20%2020%200%200%201%2043.700%2027.500M40%2036A20%2020%200%200%201%209%2037M5.500%2031.500A20%2020%200%200%201%2018%205%22/%3E%3Cpath%20d%3D%22M14%2024H33M25%2015.500L33.500%2024L25%2032.500%22/%3E%3C/svg%3E") center/contain no-repeat!important;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%223.6%22%3E%3Cpath%20d%3D%22M24%204A20%2020%200%200%201%2043.700%2027.500M40%2036A20%2020%200%200%201%209%2037M5.500%2031.500A20%2020%200%200%201%2018%205%22/%3E%3Cpath%20d%3D%22M14%2024H33M25%2015.500L33.500%2024L25%2032.500%22/%3E%3C/svg%3E") center/contain no-repeat!important;filter:drop-shadow(0 1px 3px #0008)}
+html body #dback{background:#0006!important;border-radius:50%!important}
+.dz-ban b.has img{display:block;max-width:100%;max-height:90px;margin-inline-start:0;object-fit:contain;filter:drop-shadow(0 3px 10px #000b)}

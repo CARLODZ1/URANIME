@@ -32,7 +32,12 @@
     const st = document.querySelectorAll('#ag stop');
     if (st[0]) { st[0].style.stopColor = a1; st[1].style.stopColor = a2; }
   }
-  document.addEventListener('DOMContentLoaded', () => paint(store.get('color', 0)));
+  document.addEventListener('DOMContentLoaded', () => paint(store.get('color', 1)));
+
+  const theme = () => store.get('theme', 'light');
+  const themeName = () => (theme() === 'dark' ? 'داكن' : 'فاتح');
+  function paintTheme(t) { document.documentElement.dataset.th = t; }
+  document.addEventListener('DOMContentLoaded', () => paintTheme(theme()));
 
   const li = (d) => '<svg class="sti" viewBox="0 0 24 24"><path d="' + d + '"/></svg>';
   const CHEV = li('M15 5l-7 7 7 7');
@@ -51,7 +56,7 @@
     const on = (v) => (v ? 'مفعّل' : 'متوقف');
     const dot = '<i style="background:var(--a1)"></i>';
     box.innerHTML = '<header class="sthead"><button id="stBack" aria-label="رجوع">' + li('M9 5l7 7-7 7') + '</button><h2>الإعدادات</h2></header>' +
-      sec('التفضيلات', row('stColor', SI.color, 'لون التطبيق', dot) + row('sTr', SI.globe, 'ترجمة وصف الأنمي', on(translateOn))) +
+      sec('التفضيلات', row('stColor', SI.color, 'لون التطبيق', dot) + row('stTheme', SI.globe.replace(/d="[^"]*"/, 'd="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"'), 'المظهر', themeName()) + row('sTr', SI.globe, 'ترجمة وصف الأنمي', on(translateOn))) +
       sec('الإشعارات', row('sNt', SI.bell, 'إشعار بالحلقات الجديدة', on(notifyOn))) +
       sec('التنزيلات', row('stDl', li('M12 3v12M7 10l5 5 5-5M4 21h16'), 'التنزيلات', '')) +
       sec('البيانات', row('stHist', SI.clock, 'مسح سجل المشاهدة', '') + row('stFav', SI.heart, 'مسح المفضلة', '')) +
@@ -66,7 +71,8 @@
     $('#stDl').onclick = () => window.waOpenDownloads();
     $('#stBack').onclick = () => box.remove();
     $('#stInsta').onclick = () => window.api.openExternal('https://www.instagram.com/azzou_ben1?bqrl=MWxvMXMyYnZ2NDk1OQ==');
-    $('#stColor').onclick = () => { const i = (store.get('color', 0) + 1) % COLORS.length; store.set('color', i); paint(i); };
+    $('#stColor').onclick = () => { const i = (store.get('color', 1) + 1) % COLORS.length; store.set('color', i); paint(i); };
+    $('#stTheme').onclick = () => { const t = theme() === 'dark' ? 'light' : 'dark'; store.set('theme', t); paintTheme(t); val('stTheme', themeName()); };
     $('#sTr').onclick = () => { translateOn = !translateOn; store.set('translateOn', translateOn); val('sTr', on(translateOn)); };
     $('#sNt').onclick = () => { notifyOn = !notifyOn; store.set('notifyOn', notifyOn); val('sNt', on(notifyOn)); };
     [['stHist', 'hist'], ['stFav', 'fav']].forEach(([id, key]) => {
@@ -77,6 +83,8 @@
       };
     });
   }
+
+  window.waSettings = settings;
 
   function build() {
     ov = document.createElement('div'); ov.id = 'drOv';

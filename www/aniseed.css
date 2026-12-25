@@ -48,7 +48,7 @@ header .brand span{text-transform:none!important;letter-spacing:0!important;back
 /* خلفية التطبيق */
 html{background:#0d0b1c!important}
 body,.wrap,main,#view{background:transparent!important}
-body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(#0d0b1c99,#0d0b1cd9),url(assets/bg.jpg) center top/cover no-repeat}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(#0d0b1c99,#0d0b1cd9)}
 /* بلا شريط تحتاني */
 @media(max-width:820px){main{padding-bottom:env(safe-area-inset-bottom,0px)!important}.toast{bottom:20px}}
 

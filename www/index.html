@@ -156,34 +156,34 @@ h3{margin:0 0 14px;font-size:17px}
 #pl .pbox{position:relative;width:min(92vw,calc(86vh*16/9));aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden;box-shadow:0 24px 70px #000b}
 #pl .pbox:fullscreen{width:100%;height:100%;aspect-ratio:auto;border-radius:0}
 #pl video{width:100%;height:100%;object-fit:contain;background:#000;display:block}
-#pl.idle .pbox{cursor:none}
-.ptop,.pbot{position:absolute;inset-inline:0;display:flex;align-items:center;gap:12px;transition:opacity .3s}
-.ptop{top:0;padding:16px 20px;background:linear-gradient(#0009,transparent)}
-.pbot{bottom:0;padding:34px 22px 16px;background:linear-gradient(transparent,#000a)}
-#pl.idle .ptop,#pl.idle .pbot{opacity:0;pointer-events:none}
-#pl button{background:none;border:0;padding:4px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;opacity:.92}
-#pl button:hover{opacity:1;background:none;transform:scale(1.12)}
-#pl button svg.i{width:20px;height:20px}
-.ptop b{font-size:14px;font-weight:600;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.pcen{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);transition:opacity .3s}
-#pl .pcen{width:56px;height:56px;background:#0006;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-#pl .pcen svg.i{width:22px;height:22px}
-#pl .pcen:hover{transform:translate(-50%,-50%) scale(1.1)}
-#pl.idle:not(.paused) .pcen{opacity:0;pointer-events:none}
-#ps{flex:1;height:14px;margin:0;-webkit-appearance:none;appearance:none;background:transparent;padding:0;border:0;cursor:pointer;--p:0%}
-#ps::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:linear-gradient(90deg,var(--a1) var(--p),#ffffff55 var(--p))}
-#ps::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid var(--a1);margin-top:-4.5px;box-shadow:0 0 0 0 #0000;transition:transform .15s}
-#ps:hover::-webkit-slider-thumb{transform:scale(1.25)}
-.pvol{display:flex;align-items:center;gap:6px}
-#pv{width:0;opacity:0;transition:width .2s,opacity .2s;-webkit-appearance:none;appearance:none;height:14px;background:transparent;padding:0;border:0;cursor:pointer;--p:100%}
-.pvol:hover #pv{width:72px;opacity:1}
-#pv::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:linear-gradient(90deg,#fff var(--p),#ffffff55 var(--p))}
-#pv::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;border-radius:50%;background:#fff;margin-top:-3.5px}
-#pt{font-size:12px;color:#eee;min-width:84px;text-align:center;opacity:.85}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 .perr{position:absolute;top:50%;inset-inline:0;margin:0;text-align:center;color:#ddd;font-size:14px}
 svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;flex:none}
 svg.i.f{fill:currentColor}
-#pl button svg.i{width:24px;height:24px}
+
 .streams button{display:flex;align-items:center;gap:10px}
 .smenu{display:none;position:absolute;left:16px;top:52px;max-height:60%;overflow:auto;background:#12102af2;border:1px solid var(--line);border-radius:12px;padding:6px;min-width:230px;z-index:3;direction:rtl}
 .smenu.show{display:block}
@@ -191,7 +191,7 @@ svg.i.f{fill:currentColor}
 #pl .smenu button{display:flex;gap:8px;width:100%;justify-content:flex-start;border-radius:8px;text-align:start;font-size:14px;padding:8px 12px;opacity:1}#pl .smenu button:hover{background:#ffffff1f;transform:none}
 #pl .smenu button.on{background:var(--grad)}
 .smenu .mh{padding:10px 12px 4px;font-size:12px;color:var(--mute)}
-.ptop small{font-size:12px;color:#ffd27a;opacity:.9;white-space:nowrap}
+
 header{}
 header input,.wc button{}
 .fbar{display:flex;gap:12px 18px;align-items:center;flex-wrap:wrap;margin-bottom:24px;padding-top:6px}
@@ -229,11 +229,12 @@ select:focus{border-color:var(--a1);outline:0}
 <link rel="stylesheet" href="downloads.css">
 <link rel="stylesheet" href="disney.css">
 <link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="netplayer.css">
 </head>
 <body>
-<div id="splash"><div class="art"><img class="ring" src="assets/splash-ring.png" alt=""><img class="girl" src="assets/splash-girl.webp" alt="U`RANIME"></div><p>في انتظار تحميل البيانات…</p></div>
+<div id="splash"><div class="intro"><span class="wm"><img class="u" src="assets/logo-red.png" alt="U"><img class="rest" src="assets/logo-red.png" alt="RANIME"></span></div><div class="rays"></div><p>في انتظار تحميل البيانات…</p></div>
 <script src="splash.js"></script>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><linearGradient id="ag" gradientUnits="userSpaceOnUse" x1="8" y1="8" x2="24" y2="24"><stop offset="0" stop-color="#6558ff"/><stop offset=".35" stop-color="#7b70ff"/><stop offset="1" stop-color="#d9d5ff"/></linearGradient></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><linearGradient id="ag" gradientUnits="userSpaceOnUse" x1="8" y1="8" x2="24" y2="24"><stop offset="0" stop-color="#b91c28"/><stop offset=".35" stop-color="#e8333c"/><stop offset="1" stop-color="#ff8a8f"/></linearGradient></svg>
 <div class="wrap">
 <header>
   <button id="drbtn" type="button" aria-label="القائمة"><svg viewBox="0 0 24 24"><path d="M3.5 6H20.5M3.5 12H20.5M3.5 18H14"/></svg></button>
@@ -261,6 +262,7 @@ select:focus{border-color:var(--a1);outline:0}
 <script src="genres.js"></script>
 <script src="alist.js"></script>
 <script src="player-fs.js"></script>
+<script src="netplayer.js"></script>
 <script src="servers.js"></script>
 <script src="continue.js"></script>
 <script src="downloads.js"></script>
@@ -271,5 +273,9 @@ select:focus{border-color:var(--a1);outline:0}
 <script src="offline.js"></script>
 <script src="disney.js"></script>
 <script src="wiki-logos.js"></script>
+<script src="swipeback.js"></script>
+<script src="more.js"></script>
+<script src="detail-nf.js"></script>
+<script src="soon.js"></script>
 </body>
 </html>

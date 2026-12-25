@@ -61,7 +61,7 @@ ipcMain.handle('translate', async (_e, text) => {
 
 // AniList: عدد الحلقات المعروضة (GraphQL)
 ipcMain.handle('anilist:info', async (_e, title) => {
-  const query = 'query($s:String){Page(perPage:6){media(search:$s,type:ANIME,sort:SEARCH_MATCH){id format status episodes description(asHtml:false) title{romaji english native} synonyms nextAiringEpisode{episode airingAt}}}}';
+  const query = 'query($s:String){Page(perPage:6){media(search:$s,type:ANIME,sort:SEARCH_MATCH){id format status episodes description(asHtml:false) title{romaji english native} synonyms nextAiringEpisode{episode airingAt} streamingEpisodes{title}}}}';
   const r = await fetch('https://graphql.anilist.co', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -727,10 +727,11 @@ ipcMain.handle('dub:streams', async (_e, { id, ep, movie }) => {
 });
 
 
-const __NOOP = { 'bg:set': true, 'notify:show': false, 'update:state': null, 'update:install': null, 'win:min': true, 'win:max': false, 'win:close': true, 'custom:list': [], 'custom:open': null, 'media:stop': true };
+const __NOOP = { 'bg:set': true, 'update:state': null, 'update:install': null, 'win:min': true, 'win:max': false, 'win:close': true, 'custom:list': [], 'custom:open': null, 'media:stop': true };
 async function __invoke(n, ...a) {
   if (n === 'open:external') { window.open(String(a[0]), '_system'); return true; }
   if (n === 'logos:list') return LOGOS;
+  if (n === 'notify:show') { const N = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Notify; if (!N) return false; const o = a[0] || {}; await N.show({ ...o, id: String(o.id || '') }); return true; }
   if (n in __H) return __H[n]({}, ...a);
   if (n in __NOOP) return __NOOP[n];
   if (n === 'torrent:start') throw new Error('التورنت غير مدعوم في نسخة أندرويد');
@@ -741,7 +742,7 @@ async function __invoke(n, ...a) {
 (function () {
   const require = () => ({
     contextBridge: { exposeInMainWorld: (k, v) => { window[k] = v; } },
-    ipcRenderer: { invoke: (n, ...a) => __invoke(n, ...a), on: (ch, cb) => { (__bus[ch] = __bus[ch] || []).push(cb); } },
+    ipcRenderer: { invoke: (n, ...a) => __invoke(n, ...a), on: (ch, cb) => { (__bus[ch] = __bus[ch] || []).push(cb); const N = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Notify; if (ch === 'notify:open' && N) N.addListener('open', (d) => cb(null, d.id, d)); } },
     webUtils: { getPathForFile: () => '' }
   });
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
@@ -753,7 +754,7 @@ contextBridge.exposeInMainWorld('api', {
   bg: (o) => ipcRenderer.invoke('bg:set', o),
   onHidden: (cb) => ipcRenderer.on('app:hidden', () => cb()),
   notify: (o) => ipcRenderer.invoke('notify:show', o),
-  onNotifyOpen: (cb) => ipcRenderer.on('notify:open', (_e, id) => cb(id)),
+  onNotifyOpen: (cb) => ipcRenderer.on('notify:open', (_e, id, meta) => cb(id, meta)),
   anilistDesc: (names) => ipcRenderer.invoke('anilist:desc', names),
   schedule: (d) => ipcRenderer.invoke('anilist:schedule', d),
   recent: (d) => ipcRenderer.invoke('anilist:recent', d),
@@ -783,18 +784,20 @@ contextBridge.exposeInMainWorld('api', {
 });
 
 })();
-// زر الرجوع ديال Android
+// الرجوع (زر Android + السحب من الجانب): دالة وحدة
+window.waBack = () => {
+  const App = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+  if (document.body.classList.contains('dr-open') || document.body.classList.contains('cb-open')) return document.dispatchEvent(new CustomEvent('wa-close-drawer'));
+  if (document.querySelector('#pl')) return document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  if (document.querySelector('#sm')) return closeSearch();
+  if (window.waCloseServers && window.waCloseServers()) return;
+  if (document.querySelector('#more')) return document.querySelector('#dzNav button').click();
+  const b = document.querySelector('#wBack');
+  if (b && !b.disabled) b.click(); else if (App && App.minimizeApp) App.minimizeApp();
+};
 document.addEventListener('DOMContentLoaded', () => {
   const App = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
-  if (!App) return;
-  App.addListener('backButton', () => {
-    if (document.body.classList.contains('dr-open') || document.body.classList.contains('cb-open')) return document.dispatchEvent(new CustomEvent('wa-close-drawer'));
-    if (document.querySelector('#pl')) return document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    if (document.querySelector('#sm')) return closeSearch();
-    if (window.waCloseServers && window.waCloseServers()) return;
-    const b = document.querySelector('#wBack');
-    if (b && !b.disabled) b.click(); else if (App.minimizeApp) App.minimizeApp();
-  });
+  if (App) App.addListener('backButton', () => window.waBack());
 });
 window.__wayHandlers = __H; window.__waFetch = fetch;   // للاختبار
 })();

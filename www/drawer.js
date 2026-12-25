@@ -5,7 +5,7 @@
     home: '<svg class="ol" viewBox="0 0 24 24"><path d="M3 11.5L12 3.5L21 11.5M5.5 12.5V20H10V15M14 15V20H18.5V12.5"/></svg>',
     tag: '<svg class="ol" viewBox="0 0 24 24"><path d="M3.5 11V3.5H11M13 4L20.5 11.5L12 20L4.5 12.5M7 8H9.5"/></svg>',
     clock: '<svg class="ol" viewBox="0 0 24 24"><path d="M19.21 6.95A8.8 8.8 0 1 1 3.73 15.01M3.29 13.22A8.8 8.8 0 0 1 4.79 6.95M6.00 5.56A8.8 8.8 0 0 1 10.78 3.29M12.77 3.23A8.8 8.8 0 0 1 17.89 5.46M12 7v5.5l4 2.5"/></svg>',
-    heart: '<svg class="ol" viewBox="0 0 24 24"><path d="M13.2 6.6C14 5.2 15.3 4.5 16.8 4.5C20.8 4.5 22 9 20 12.2L12 20L4 12.2C2 9.2 3.2 4.5 7.2 4.5C9 4.5 10.5 5.5 11.5 7"/></svg>'
+    heart: '<svg class="ol" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>'
   };
   const STAR = '<svg class="st" viewBox="0 0 24 24"><polygon points="12 3 14.7 8.6 20.8 9.5 16.4 13.8 17.5 19.9 12 17 6.5 19.9 7.6 13.8 3.2 9.5 9.3 8.6"/></svg>';
   let ov, dr, current = 'home';
@@ -25,16 +25,16 @@
     else if (k === 'fav') $('#nFav').click();
     else settings();
   }
-  const COLORS = [['#6558ff', '#8f85ff'], ['#2f7df6', '#6aa5ff'], ['#12a594', '#3fd0bd'], ['#e5487a', '#ff7aa5'], ['#e8772e', '#ffa15c']];
+  const COLORS = [['#e50914', '#f40612'], ['#6558ff', '#8f85ff'], ['#2f7df6', '#6aa5ff'], ['#12a594', '#3fd0bd'], ['#e5487a', '#ff7aa5'], ['#e8772e', '#ffa15c'], ['#e8333c', '#ff8a8f']];
   function paint(i) {
     const [a1, a2] = COLORS[i] || COLORS[0], r = document.documentElement.style;
     [['--a1', a1], ['--a2', a2], ['--nf', a1], ['--grad', a1]].forEach(([k, v]) => r.setProperty(k, v));
     const st = document.querySelectorAll('#ag stop');
     if (st[0]) { st[0].style.stopColor = a1; st[1].style.stopColor = a2; }
   }
-  document.addEventListener('DOMContentLoaded', () => paint(store.get('color', 1)));
+  document.addEventListener('DOMContentLoaded', () => paint(0));
 
-  const theme = () => store.get('theme', 'light');
+  const theme = () => 'dark';
   const themeName = () => (theme() === 'dark' ? 'داكن' : 'فاتح');
   function paintTheme(t) { document.documentElement.dataset.th = t; }
   document.addEventListener('DOMContentLoaded', () => paintTheme(theme()));
@@ -46,7 +46,7 @@
     bell: li('M6 16V11A6 6 0 0 1 10 5.4M13 5.1A6 6 0 0 1 18 11V16M3.5 17.5H20.5M9.5 21H14.5'),
     globe: li('M19.21 6.95A8.8 8.8 0 1 1 3.73 15.01M3.29 13.22A8.8 8.8 0 0 1 4.79 6.95M6.00 5.56A8.8 8.8 0 0 1 10.78 3.29M12.77 3.23A8.8 8.8 0 0 1 17.89 5.46M3.5 12H20.5M12 3.5C7.5 8 7.5 16 12 20.5C16.5 16 16.5 8 12 3.5'),
     clock: li('M19.21 6.95A8.8 8.8 0 1 1 3.73 15.01M3.29 13.22A8.8 8.8 0 0 1 4.79 6.95M6.00 5.56A8.8 8.8 0 0 1 10.78 3.29M12.77 3.23A8.8 8.8 0 0 1 17.89 5.46M12 7v5.5l4 2.5'),
-    heart: li('M13.2 6.6C14 5.2 15.3 4.5 16.8 4.5C20.8 4.5 22 9 20 12.2L12 20L4 12.2C2 9.2 3.2 4.5 7.2 4.5C9 4.5 10.5 5.5 11.5 7')
+    heart: li('M12 5v14M5 12h14')
   };
   function settings() {
     let box = $('#stp'); if (box) box.remove();
@@ -56,25 +56,24 @@
     const on = (v) => (v ? 'مفعّل' : 'متوقف');
     const dot = '<i style="background:var(--a1)"></i>';
     box.innerHTML = '<header class="sthead"><button id="stBack" aria-label="رجوع">' + li('M9 5l7 7-7 7') + '</button><h2>الإعدادات</h2></header>' +
-      sec('التفضيلات', row('stColor', SI.color, 'لون التطبيق', dot) + row('stTheme', SI.globe.replace(/d="[^"]*"/, 'd="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"'), 'المظهر', themeName()) + row('sTr', SI.globe, 'ترجمة وصف الأنمي', on(translateOn))) +
+      sec('التفضيلات', row('sTr', SI.globe, 'ترجمة وصف الأنمي', on(translateOn))) +
       sec('الإشعارات', row('sNt', SI.bell, 'إشعار بالحلقات الجديدة', on(notifyOn))) +
-      sec('التنزيلات', row('stDl', li('M12 3v12M7 10l5 5 5-5M4 21h16'), 'التنزيلات', '')) +
       sec('البيانات', row('stHist', SI.clock, 'مسح سجل المشاهدة', '') + row('stFav', SI.heart, 'مسح المفضلة', '')) +
       '<h3>نبذة عنا</h3><div class="stcard stabout">' +
       '<b>YOURANIME</b>' +
       '<p>هذا التطبيق مشروعُ تطبيقٍ موحَّد لمشاهدة الأنمي في الوطن العربي.</p>' +
       '<p>من تصميم <bdi>carlodz</bdi></p>' +
+      '<img src="assets/dev-card.png" alt="بطاقة المطور على ديسكورد" style="display:block;width:calc(100% - 24px);height:auto;margin:4px auto 10px">' +
       '<small>رقم الإصدار <bdi>' + ((window.WA_BUILD && window.WA_BUILD.v) || '1.3.0') + '</bdi></small>' +
-      '<button class="strow" id="stInsta">' + li('M8 3h8a5 5 0 0 1 5 5v8a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5zM12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM17.2 6.8h.01') + '<span>تابعونا على إنستغرام</span>' + CHEV + '</button></div>';
+      '<button class="strow" id="stInsta">' + li('M8 3h8a5 5 0 0 1 5 5v8a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5zM12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM17.2 6.8h.01') + '<span>تابعونا على إنستغرام</span>' + CHEV + '</button>' +
+      '<button class="strow" id="stDiscord">' + li('M4 5h16v11H9l-5 4zM8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01') + '<span>انضموا إلينا على ديسكورد</span>' + CHEV + '</button></div>';
     document.body.appendChild(box);
+    $('#stDiscord').onclick = () => window.api.openExternal('https://discord.gg/jfgJaTmzU8');
     const val = (id, t) => { $('#' + id + ' em').textContent = t; };
-    $('#stDl').onclick = () => window.waOpenDownloads();
     $('#stBack').onclick = () => box.remove();
     $('#stInsta').onclick = () => window.api.openExternal('https://www.instagram.com/azzou_ben1?bqrl=MWxvMXMyYnZ2NDk1OQ==');
-    $('#stColor').onclick = () => { const i = (store.get('color', 1) + 1) % COLORS.length; store.set('color', i); paint(i); };
-    $('#stTheme').onclick = () => { const t = theme() === 'dark' ? 'light' : 'dark'; store.set('theme', t); paintTheme(t); val('stTheme', themeName()); };
     $('#sTr').onclick = () => { translateOn = !translateOn; store.set('translateOn', translateOn); val('sTr', on(translateOn)); };
-    $('#sNt').onclick = () => { notifyOn = !notifyOn; store.set('notifyOn', notifyOn); val('sNt', on(notifyOn)); };
+    $('#sNt').onclick = () => { notifyOn = !notifyOn; store.set('notifyOn', notifyOn); syncNotify(); val('sNt', on(notifyOn)); };
     [['stHist', 'hist'], ['stFav', 'fav']].forEach(([id, key]) => {
       let armed = false;
       $('#' + id).onclick = () => {

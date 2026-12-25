@@ -23,7 +23,7 @@
     native(v);
   }
   // زر «تكبير الفيديو»: contain (كامل الصورة) ↔ cover (كيعمر الشاشة بلا حواف سوداء)
-  let zoom = false; try { zoom = localStorage.getItem('wa-zoom') === '1'; } catch {}
+  let zoom = true; try { zoom = localStorage.getItem('wa-zoom') !== '0'; } catch {}
   const ZI = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 12h8M8 12l2-2M8 12l2 2M16 12l-2-2M16 12l-2 2"/></svg>';
   function addZoom() {
     const pl = $('#pl'); if (!pl) return;
@@ -47,8 +47,4 @@
   }, true);
   // سدّ المشغّل (زر X أو الحلقة اللي بعدها) → خرج من ملء الشاشة
   new MutationObserver(() => { if (on && !$('#pl')) set(false); }).observe(document.body, { childList: true });
-  // زر الرجوع ديال Android كيبعت Escape (فـ android-api.js): إلا كنا فـ ملء الشاشة نخرجو منو بلا ما نسدو المشغّل
-  document.addEventListener('keydown', (e) => {
-    if (on && e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); set(false); }
-  }, true);
 })();

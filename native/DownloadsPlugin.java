@@ -8,8 +8,6 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Environment;
 
-import androidx.core.content.FileProvider;
-
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -95,8 +93,25 @@ public class DownloadsPlugin extends Plugin {
                 it.put("type", "dm").put("file", out.getAbsolutePath()).put("dm", dm().enqueue(r));
                 put(it);
             }
+            String poster = call.getString("poster", "");
+            if (poster.startsWith("http")) new Thread(() -> savePoster(id, poster)).start();
             call.resolve(new JSObject().put("id", id));
         } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+    }
+
+    private File posterFile(String id) { return new File(dir(), id + ".jpg"); }
+
+    /** نحفظ البوستر في الهاتف باش يبان بلا إنترنت */
+    private void savePoster(String id, String url) {
+        try {
+            byte[] data = bytes(url, new JSObject().put("User-Agent", "Mozilla/5.0"));
+            android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length);
+            if (b == null) return;
+            if (b.getWidth() > 300) b = android.graphics.Bitmap.createScaledBitmap(b, 300, b.getHeight() * 300 / b.getWidth(), true);
+            try (FileOutputStream o = new FileOutputStream(posterFile(id))) {
+                b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, o);
+            }
+        } catch (Exception ignored) {}
     }
 
     private HttpURLConnection open(String url, JSObject h) throws Exception {
@@ -225,6 +240,14 @@ public class DownloadsPlugin extends Plugin {
                     put(o);
                 }
                 o.put("size", new File(o.optString("file")).length());
+                File pf = posterFile(o.optString("id"));
+                if (pf.exists()) {
+                    try (FileInputStream in = new FileInputStream(pf)) {
+                        byte[] d = new byte[(int) pf.length()];
+                        new DataInputStream(in).readFully(d);
+                        o.put("poster", "data:image/jpeg;base64," + android.util.Base64.encodeToString(d, android.util.Base64.NO_WRAP));
+                    }
+                }
                 res.put(o);
             }
             call.resolve(new JSObject().put("items", res));
@@ -239,6 +262,7 @@ public class DownloadsPlugin extends Plugin {
         if (o != null) {
             if (o.has("dm")) dm().remove(o.optLong("dm"));
             new File(o.optString("file")).delete();
+            posterFile(id).delete();
         }
         call.resolve();
     }
@@ -249,11 +273,11 @@ public class DownloadsPlugin extends Plugin {
             JSONObject o = take(call.getString("id", ""), false);
             File f = new File(o.getString("file"));
             if (!f.exists()) { call.reject("الملف غير موجود"); return; }
-            Uri u = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
-            Intent in = new Intent(Intent.ACTION_VIEW).setDataAndType(u, "video/*")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-            getContext().startActivity(in);
+            // مشغل التطبيق فقط: ما نفتحوش أي تطبيق خارجي
+            Intent in = new Intent(getContext(), PlayerActivity.class)
+                    .putExtra("file", f.getAbsolutePath()).putExtra("title", o.optString("title"));
+            getActivity().startActivity(in);
             call.resolve();
-        } catch (Exception e) { call.reject("لا يوجد مشغّل فيديو مناسب"); }
+        } catch (Exception e) { call.reject("تعذّر تشغيل الفيديو"); }
     }
 }

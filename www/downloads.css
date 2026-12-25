@@ -17,3 +17,30 @@ html body #dlp>header.dlh{position:static;height:auto!important;flex-direction:r
 .dlc button{flex:1;border-radius:14px}
 #offline button.dlo{background:none;border:0;color:#a09fb5;text-decoration:underline}
 html body #dlp>header.dlh{padding:18px 4px!important}
+/* أيقونة التحميل بستايل نتفليكس: سهم أبيض رفيع بلا إطار */
+html body .dlb{flex:0 0 48px;background:none;border:0;border-radius:0}
+html body .dlb svg.i{width:26px;height:26px;stroke:#fff!important;stroke-width:1.8;stroke-linecap:square;stroke-linejoin:miter;fill:none}
+
+/* صفحة التنزيلات: قائمة بستايل نتفليكس */
+html body #dlp{background:#000}
+html body #dlp .dlh button{display:flex;flex:none;width:36px;height:36px;padding:6px;background:none;border:0;color:#fff;opacity:1}
+html body #dlp .dlh button svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2}
+html body #dlp .dlr{display:flex;align-items:center;gap:10px;margin:0 0 14px}
+html body #dlp .dlth{position:relative;flex:none;width:128px;height:72px;border-radius:5px;overflow:hidden;background:#1a1a1a}
+html body #dlp .dlth img{width:100%;height:100%;object-fit:cover}
+html body #dlp .dlth i{position:absolute;bottom:0;right:0;height:4px;background:#e50914}
+html body #dlp .dlr>div{flex:1;min-width:0}
+html body #dlp .dlr b{display:block;color:#fff;font-size:14px}
+html body #dlp .dlr small{color:#999;font-size:12px}
+html body #dlp .dlr button{flex:none;width:auto;background:none;border:0;padding:0;color:#888}
+html body #dlp .dlr .dlx svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}
+html body #dlp .dlr .dlplay svg{display:block;width:38px;height:38px;fill:none;stroke:#fff;stroke-width:1.4}
+html body #dlp .dlr>div{text-align:right}
+
+html body #dlp .dlinf{flex:1;min-width:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
+#dlm{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:#000a}
+#dlm>div{width:min(280px,84vw);background:#1a1c22;border-radius:16px;padding:8px}
+#dlm b{display:block;padding:10px 12px;font-size:14px}
+html body #dlm button{display:flex;align-items:center;gap:14px;width:100%;padding:13px 12px;background:none;border:0;color:#fff;font:15px var(--f-text);text-align:right}
+html body #dlm button svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#dlm p{margin:4px 12px 10px;white-space:pre-line;color:#a09fb5;font-size:13px;line-height:1.9}

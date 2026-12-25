@@ -3,7 +3,7 @@ const DEFAULT_STREAM = 'https://torrentio.strem.fun/providers=nyaasi,tokyotosho,
 const errMsg = (e) => String(e && e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 const $ = (s) => document.querySelector(s);
 const svg = (b, f) => `<svg class="i${f ? ' f' : ''}" viewBox="0 0 24 24">${b}</svg>`;
-const HP = '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>';
+const HP = '<path d="M12 5v14M5 12h14"/>';
 const SP = '<polygon points="3 9 8 9 13 5 13 19 8 15 3 15"/>';
 const I = {
   mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3M9 21h6"/>'),
@@ -18,7 +18,7 @@ const I = {
   gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   cc: svg('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 10.5a2 2 0 1 0 0 3M16 10.5a2 2 0 1 0 0 3"/>'),
-  heart: svg(HP), heartF: svg(HP, 1),
+  heart: svg(HP), heartF: svg(HP), check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
   home: svg('<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'),
   clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
   bolt: svg('<polygon points="13 2 4 14 11 14 10 22 20 9 13 9"/>', 1),
@@ -39,6 +39,8 @@ let subAddon = norm(store.get('subAddon', 'https://opensubtitles-v3.strem.io'));
 let translateOn = store.get('translateOn', true);
 let notifyOn = store.get('notifyOn', true);
 const pushBg = () => window.api.bg && window.api.bg({ keep: store.get('bgOn', true), autostart: store.get('autoStart', false) }).catch(() => {});
+const syncNotify = () => { const N = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Notify; if (N) N.setEnabled({ enabled: notifyOn }).catch(() => {}); };
+syncNotify();
 let cur = { type: '', vid: '' };
 let catalogs = [];
 
@@ -134,7 +136,7 @@ async function openMeta(type, id) {
         <div class="eps">${vids.map((v, i) => `<button data-i="${i}" class="${seen.has(v.id) ? 'seen' : ''}">${esc(v.episode ?? v.title ?? i + 1)}</button>`).join('')}</div>
         <div id="out"></div></div></div>`;
     if (translateOn && meta.description) translateDesc(meta);
-    const favBtn = $('#fav'), paint = () => (favBtn.innerHTML = isFav() ? I.heartF + ' في المفضلة' : I.heart + ' أضف للمفضلة');
+    const favBtn = $('#fav'), paint = () => (favBtn.innerHTML = isFav() ? I.check + ' في المفضلة' : I.heart + ' أضف للمفضلة');
     paint();
     favBtn.onclick = () => {
       let f = store.get('fav', []);
@@ -238,7 +240,7 @@ function showSettings() {
   $('#save').onclick = () => {
     store.set('catalogAddon', norm($('#sc').value) || DEFAULT_ADDON);
     store.set('streamAddon', norm($('#ss').value));
-    store.set('subAddon', norm($('#sb').value)); store.set('translateOn', $('#tr').checked); store.set('notifyOn', $('#nt').checked); notifyOn = $('#nt').checked; store.set('bgOn', $('#bgk').checked); store.set('autoStart', $('#aut').checked); pushBg();
+    store.set('subAddon', norm($('#sb').value)); store.set('translateOn', $('#tr').checked); store.set('notifyOn', $('#nt').checked); notifyOn = $('#nt').checked; store.set('bgOn', $('#bgk').checked); store.set('autoStart', $('#aut').checked); pushBg(); syncNotify();
     subAddon = norm(store.get('subAddon')); translateOn = $('#tr').checked;
     catalogAddon = norm(store.get('catalogAddon')); streamAddon = norm(store.get('streamAddon')) || DEFAULT_STREAM;
     init();
@@ -395,7 +397,7 @@ function vttShift(vtt, off) {
 }
 
 // سهم دائري وسطو 15 (لقدّام ولا للور)
-const skipIc = (fwd) => `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="1.8"><g${fwd ? '' : ' transform="matrix(-1 0 0 1 24 0)"'}><path d="M19.8 8.5A8.8 8.8 0 1 1 12 3.8h3M13 1l3 2.8-3 2.8"/></g><text x="12" y="15.8" text-anchor="middle" font-size="8" font-weight="700" fill="#fff" stroke="none">15</text></svg>`;
+const skipIc = (fwd) => `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="1.8"><g${fwd ? '' : ' transform="matrix(-1 0 0 1 24 0)"'}><path d="M19.8 8.5A8.8 8.8 0 1 1 12 3.8h3M13 1l3 2.8-3 2.8"/></g><text x="12" y="15.8" text-anchor="middle" font-size="8" font-weight="700" fill="#fff" stroke="none">10</text></svg>`;
 
 // لائحة حلقات الأنمي وسط المشغل؛ الإعدادات (الصوت والترجمة) كتفتح من الفوق ديالها
 function epsPanel(pl) {
@@ -403,11 +405,13 @@ function epsPanel(pl) {
   pl.querySelector('.smenu').classList.remove('show');
   const list = [...document.querySelectorAll('#view .eps button')];
   const box = document.createElement('div'); box.className = 'pepl'; box.dir = 'rtl';
-  box.innerHTML = `<div class="phd"><b>الحلقات</b><button class="px" aria-label="إغلاق">✕</button></div><div class="pls">${list.map((b, i) => `<button data-i="${i}" class="${b.classList.contains('on') ? 'on' : ''}"${b.classList.contains('miss') ? ' disabled' : ''}>الحلقة ${esc(b.textContent.trim())}</button>`).join('') || '<p>لا توجد حلقات أخرى.</p>'}</div>`;
+  const pic = (document.querySelector('#view .hero img.dp') || {}).src || '';
+  const name = (document.querySelector('.hero h2') || {}).textContent || '';
+  box.innerHTML = `<div class="phd"><b>الحلقات<small>${esc(name)}</small></b><button class="px" aria-label="إغلاق">✕</button></div><div class="pls">${list.map((b, i) => `<button data-i="${i}" class="${b.classList.contains('on') ? 'on' : ''}"${b.classList.contains('miss') ? ' disabled' : ''}><span class="pth">${pic ? `<img loading="lazy" src="${esc(pic)}" alt="">` : ''}<i>▶</i></span><span>الحلقة ${esc(b.textContent.trim())}</span><span class="ptt" dir="auto">${esc((b.querySelector('.ept') || { dataset: {} }).dataset.t || '')}</span>${b.classList.contains('on') ? '<em>قيد المشاهدة</em>' : ''}</button>`).join('') || '<p>لا توجد حلقات أخرى.</p>'}</div>`;
   pl.querySelector('.pbox').appendChild(box);
   box.querySelector('.px').onclick = () => box.remove();
   box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { closePlayer(); list[b.dataset.i].click(); });
-  const on = box.querySelector('.on'); on && on.scrollIntoView({ block: 'center' });
+  const on = box.querySelector('.on'); on && on.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 
 function attach(url, s = {}) {
@@ -533,13 +537,13 @@ function attach(url, s = {}) {
   v.onpause = () => { $$('#pp').innerHTML = I.play; $$('#pcn').innerHTML = I.play; pl.classList.add('paused'); };
   v.ontimeupdate = () => {
     const t = T(), d = D(); st.last = t;
-    $$('#pt').textContent = fmtT(t) + ' / ' + fmtT(d);
+    $$('#pt').textContent = fmtT(d - t);
     if (d) { const p = Math.min(1000, t / d * 1000); $$('#ps').value = p; $$('#ps').style.setProperty('--p', (p / 10) + '%'); }
   };
   $$('#ps').oninput = (e) => {
     const d = D(); e.target.style.setProperty('--p', (e.target.value / 10) + '%');
     if (!d) return;
-    $$('#pt').textContent = fmtT(e.target.value / 1000 * d) + ' / ' + fmtT(d);
+    $$('#pt').textContent = fmtT(d - e.target.value / 1000 * d);
     if (st.mode === 'direct') v.currentTime = e.target.value / 1000 * d;
   };
   $$('#ps').onchange = (e) => { const d = D(); if (d && st.mode !== 'direct') seekTo(e.target.value / 1000 * d); };
@@ -547,8 +551,8 @@ function attach(url, s = {}) {
   $$('#pm').onclick = () => { v.muted = !v.muted; $$('#pm').innerHTML = v.muted ? I.mute : I.vol; };
   const fs = () => (document.fullscreenElement ? document.exitFullscreen() : pl.querySelector('.pbox').requestFullscreen());
   $$('#pfs').onclick = fs;
-  $$('#p15b').onclick = () => { seekTo(T() - 15); wake(); };
-  $$('#p15f').onclick = () => { seekTo(T() + 15); wake(); };
+  $$('#p15b').onclick = () => { seekTo(T() - 10); wake(); };
+  $$('#p15f').onclick = () => { seekTo(T() + 10); wake(); };
   $$('#peb').onclick = () => epsPanel(pl);
   $$('#pb').onclick = closePlayer;
   $$('#pn').onclick = () => { const n = $('.eps button.on'), nx = n && n.nextElementSibling; closePlayer(); if (nx) { window.waAuto = true; const h = $('#svp header span'); if (h) h.textContent = nx.textContent.trim(); nx.click(); } };
@@ -1064,7 +1068,7 @@ async function witScheduleHtml() {
   const order = [0, 1, 2, 3, 4, 5, 6].map((i) => (today + i) % 7).filter((d) => days.has(d));
   if (!order.length) return '';
   const chev = '<svg class="schev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';
-  return '<div class="sched"><h2>مواعيد صدور الحلقات</h2><p class="mute">المصدر: WitAnime</p>' + order.map((d) =>
+  return '<div class="sched"><h2>قريباً</h2><p class="mute">المصدر: WitAnime</p>' + order.map((d) =>
     `<h3>${d === today ? 'اليوم، ' : ''}${WD[d]}</h3><div class="stcard">`
     + [...days.get(d).values()].map((x) => `<button type="button" class="sch schrow" data-q="${esc(x.title)}" data-q2="${esc(x.title)}">${x.img ? `<img loading="lazy" src="${esc(x.img)}" alt="">` : ''}<span><b>${esc(x.title)}</b></span>${chev}</button>`).join('') + '</div>').join('') + '</div>';
 }
@@ -1078,7 +1082,7 @@ async function scheduleHtml() {
   const days = new Map();
   list.forEach(x => { const k = dayKey(x.at); if (!days.has(k)) days.set(k, []); days.get(k).push(x); });
   const chev = '<svg class="schev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';
-  return '<div class="sched"><h2>مواعيد صدور الحلقات</h2><p class="mute">المصدر: AniList (تعذّر جلب WitAnime)</p>' + [...days.entries()].map(([k, items]) => {
+  return '<div class="sched"><h2>قريباً</h2><p class="mute">المصدر: AniList (تعذّر جلب WitAnime)</p>' + [...days.entries()].map(([k, items]) => {
     const d = new Date(items[0].at * 1000);
     const head = (k === todayK ? 'اليوم، ' : '') + d.toLocaleDateString('ar-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
     return `<h3>${esc(head)}</h3><div class="stcard">`
@@ -1483,11 +1487,10 @@ function noteEps(id, name, latest, aired, mode, poster) {
   store.set('epSeen', st);
   if (!cur || mode === 'silent' || !notifyOn) return;
   let body = '';
-  if (latest > cur.n) body = 'الحلقة ' + latest + ' متوفرة الآن';
-  else if (aired > cur.al && aired > latest) body = 'الحلقة ' + aired + ' عُرضت — الروابط قريباً';
+  if (latest > cur.n) body = 'الحلقة ' + latest + ' متوفرة الآن';   // فقط لما يكون فيه رابط
   if (!body) return;
   if (mode !== 'page') toast(name + ': ' + body);
-  if (mode !== 'page' || !document.hasFocus()) window.api.notify({ title: name, body, id, image: poster || '' }).catch(() => {});
+  if (mode !== 'page' || !document.hasFocus()) window.api.notify({ title: name, body, id, image: poster || '', ep: latest }).catch(() => {});
 }
 async function watchNew() {
   if (!notifyOn) return;
@@ -1499,7 +1502,7 @@ async function watchNew() {
       const eps = isWit ? await witEpisodes(id) : isA4u ? await a4uEpisodes(id) : await window.api.ar.episodes(id).catch(() => []);
       const al = await anilistEps(m, true).catch(() => null);
       if (al && !al.next && al.status !== 'RELEASING') continue;     // أنمي منتهي → ما يهمناش
-      const nums = eps.map(e => parseFloat(e.num)).filter(n => !isNaN(n));
+      const nums = eps.filter(e => !e.raw || e.raw.FRFhdQ || e.raw.FRLink || e.raw.FRLowQ).map(e => parseFloat(e.num)).filter(n => !isNaN(n));
       noteEps(id, m.name, nums.length ? Math.max(...nums) : 0, al ? al.aired : 0, undefined, m.poster);
     } catch {}
     await new Promise(r => setTimeout(r, 1500));
@@ -1541,8 +1544,16 @@ window.addEventListener('focus', () => { if (epRefresh) epRefresh(); });
 /* ===== AniList: نجيبو عدد الحلقات، نقارنوه مع لي عندنا، ونزيدو الناقصين ===== */
 const alNorm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9؀-ۿ]+/g, '');
 const alSame = (a, b) => { if (!a || !b) return false; if (a === b) return true; const [s, l] = a.length < b.length ? [a, b] : [b, a]; return s.length >= 6 && l.includes(s) && s.length / l.length >= 0.7; };
+// عناوين الحلقات من AniList بصيغة "Episode 5 - Title"
+function alTitles(a) {
+  const list = (a.streamingEpisodes || []).map(x => /^\s*Episode\s+(\d+(?:\.\d+)?)\s*[-–:]\s*(.+)$/i.exec(x.title || '')).filter(Boolean).map(x => [parseFloat(x[1]), x[2].trim()]);
+  if (!list.length) return {};
+  const min = Math.min(...list.map(x => x[0]));
+  const off = a.episodes && min > a.episodes ? min - 1 : 0;   // ترقيم مطلق فـ المواسم التالية
+  return Object.fromEntries(list.map(([n, t]) => [n - off, t]));
+}
 async function anilistEps(m, force) {
-  const cache = store.get('al2', {}), hit = cache[m.id];
+  const cache = store.get('al3', {}), hit = cache[m.id];
   if (!force && hit && Date.now() - hit.t < 30 * 60e3) return hit.v;
   const names = [m.nameEn, m.name].filter(Boolean);
   const want = names.map(alNorm).filter(Boolean);
@@ -1556,10 +1567,10 @@ async function anilistEps(m, force) {
   if (!a) return null;
   const next = a.nextAiringEpisode || null;
   const aired = next ? next.episode - 1 : (a.status === 'NOT_YET_RELEASED' ? 0 : (a.episodes || 0));
-  const v = { id: a.id, desc: a.description || '', aired, total: a.episodes || 0, next, status: a.status };
+  const v = { titles: alTitles(a), id: a.id, desc: a.description || '', aired, total: a.episodes || 0, next, status: a.status };
   cache[m.id] = { t: Date.now(), v };
   const ks = Object.keys(cache); if (ks.length > 150) delete cache[ks[0]];
-  store.set('al2', cache);
+  store.set('al3', cache);
   return v;
 }
 function mergeAl(eps, al) {
@@ -1632,7 +1643,7 @@ async function openAr(id, wantEp, extra = {}) {
     const seen = new Set(store.get('seen', {})[m.id] || []);
     const key = (e) => m.id + ':' + e.num;
     let selNum = null;
-    const epsInner = () => `${alInfo ? `<p class="mute alnote">AniList: ${esc(alInfo.aired)} حلقة معروضة${alInfo.total ? ' من ' + esc(alInfo.total) : ''}${alAdded ? ` · أُضيفت ${esc(alAdded)} حلقة ناقصة (بدون روابط بعد)` : ' · كل الحلقات موجودة'}</p>` : ''}${eps.length ? `<div class="eps">${eps.map((e, i) => `<button data-i="${i}" class="${seen.has(key(e)) ? 'seen' : ''}${e.num === selNum ? ' on' : ''}${e.missing ? ' miss' : ''}${e.upcoming ? ' up' : ''}"${e.missing ? ` title="${e.upcoming ? 'تُعرض ' + esc(new Date(e.at * 1000).toLocaleString('ar')) : 'لا توجد روابط لهذه الحلقة بعد'}"` : ''}>${esc(e.num)}</button>`).join('')}</div>` : '<p class="mute">لا توجد حلقات متاحة حالياً.</p>'}`;
+    const epsInner = () => `${alInfo ? `<p class="mute alnote">${esc(alInfo.aired)} حلقة معروضة${alInfo.total ? ' من ' + esc(alInfo.total) : ''}${alAdded ? ` · أُضيفت ${esc(alAdded)} حلقة ناقصة (بدون روابط بعد)` : ''}</p>` : ''}${eps.length ? `<div class="eps">${eps.map((e, i) => `<button data-i="${i}" class="${seen.has(key(e)) ? 'seen' : ''}${e.num === selNum ? ' on' : ''}${e.missing ? ' miss' : ''}${e.upcoming ? ' up' : ''}"${e.missing ? ` title="${e.upcoming ? 'تُعرض ' + esc(new Date(e.at * 1000).toLocaleString('ar')) : 'لا توجد روابط لهذه الحلقة بعد'}"` : ''}>${esc(e.num)}<small class="ept" data-t="${esc(((alInfo && alInfo.titles) || {})[parseFloat(e.num)] || '')}"></small></button>`).join('')}</div>` : '<p class="mute">لا توجد حلقات متاحة حالياً.</p>'}`;
     const gen = arOk(m.genres) ? String(m.genres).split(',').slice(0, 4).join(' · ') : '';
     view.innerHTML = `<div class="hero" style="background-image:url('${esc(m.poster)}')"><img class="dp" src="${esc(m.poster)}" alt=""><div>${heroTitle(m)}<p class="sub">${esc([m.nameEn, gen].filter(Boolean).join(' · '))}</p><div class="acts"><button class="ghost" id="watch">${I.playc} شاهد الآن</button><button class="ghost" id="fav"></button></div>${arOk(m.score) ? `<div class="hmeta"><b>${esc(m.score)}</b>${arOk(m.season) ? `<span>${esc(m.season)}</span>` : ''}${arOk(m.status) ? `<span>${esc(m.status)}</span>` : ''}</div>` : ''}<div class="chars" id="chars"></div></div></div>`
       + `<div class="sec"><div class="tabs"><button class="on" data-t="eps">الحلقات</button><button data-t="ds">الوصف</button></div>`
@@ -1682,12 +1693,10 @@ async function openAr(id, wantEp, extra = {}) {
         if (extra.a3r && String(e.num) === String(wantEp)) btns.push(...await a3rButtons(extra.a3r).catch(() => []));
         if (!b.classList.contains('on')) return;
       }
-      // Anime3rb محمي (Cloudflare): نفتحوه فـ المتصفح على صفحة البحث
-      btns.push({ t: 'Anime3rb · بحث فـ الموقع (يتحل فـ المتصفح)', f: () => window.api.openExternal(A3R + 'search?q=' + encodeURIComponent(m.nameEn || m.name)) });
       out.innerHTML = streamsHtml(btns);
       if (!btns.some(x => x.t.startsWith('WitAnime'))) out.insertAdjacentHTML('beforeend', '<p class="mute">WitAnime: ما لقيناش خوادم لهاد الحلقة.</p>');
       out.querySelectorAll('.streams button').forEach(sb => sb.onclick = () => { store.set('srv', btns[sb.dataset.i].t); btns[sb.dataset.i].f(); });
-      if (auto) { const x = sameServer(btns, store.get('srv', '')); if (x) x.f(); else toast('نفس الخادم ما كانش فـ هاد الحلقة، اختار واحد آخر'); }
+      if (auto) { const x = sameServer(btns, store.get('srv', '')) || (auto === 'first' && btns[0]); if (x) x.f(); else toast('نفس الخادم ما كانش فـ هاد الحلقة، اختار واحد آخر'); }
       window.waWarm && window.waWarm(eps[+b.dataset.i + 1]);   // روابط الحلقة الجاية فـ الخلفية
     });
     bindEps();
@@ -1820,7 +1829,17 @@ function openSearch() {
   sm.querySelector('#smback').onclick = closeSearch;
   let rows = [], act = -1, tm;
   const setAct = (i) => { rows.forEach((r, k) => r.classList.toggle('on', k === i)); act = i; if (rows[i]) rows[i].scrollIntoView({ block: 'nearest' }); };
-  const idle = () => (res.innerHTML = '<div class="smempty"><div class="ic">' + SRCH + '</div><h4>ابدأ بكتابة اسم الأنمي</h4><p>ابحث بالعربية أو الإنجليزية</p></div>', rows = [], act = -1);
+  const idle = async () => {   // ستايل نتفليكس: قائمة مقترحة قبل الكتابة
+    res.className = 'smres'; res.innerHTML = '<div class="smempty"><p>جارٍ التحميل…</p></div>'; rows = []; act = -1;
+    const tk = ++smTok;
+    const list = await window.api.ar.list({ filterType: 'SORT', filterData: 'POPULARITY', type: 'SERIES', limit: 12, from: 0 }).catch(() => []);
+    if (tk !== smTok || !sm.isConnected) return;
+    if (!list.length) { res.innerHTML = '<div class="smempty"><h4>ابدأ بكتابة اسم الأنمي</h4></div>'; return; }
+    list.forEach((m) => arCache.set(m.id, m));
+    res.innerHTML = '<h3 class="nfs-h">الأكثر بحثاً</h3>' + list.map(m => `<div class="smrow nfs-row" data-id="${esc(m.id)}"><img src="${esc(m.poster)}" alt=""><b>${esc(m.name)}</b><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5"/><path d="M9.5 7.5l7 4.500-7 4.500z"/></svg></div>`).join('');
+    rows = [...res.querySelectorAll('.smrow')];
+    rows.forEach((r) => (r.onclick = () => pick(r.dataset.id)));
+  };
   const empty = () => {
     res.innerHTML = `<div class="smempty"><div class="ic">${SRCH}</div><h4>لم يتم العثور على نتائج</h4><p>بحثك ما طابق أي نتيجة. حاول مرة أخرى.</p><button id="smclr">مسح البحث</button></div>`;
     res.querySelector('#smclr').onclick = () => { inp.value = ''; x.classList.add('hide'); inp.focus(); idle(); };
@@ -1828,14 +1847,17 @@ function openSearch() {
   };
   const pick = (id) => { closeSearch(); $('#q').value = ''; openMeta('ar', id); };
   const show = (list) => {
+    res.className = 'smres';
     if (!list.length) return empty();
-    res.innerHTML = list.map(m => `<div class="smrow" data-id="${esc(m.id)}"><img src="${esc(m.poster)}" alt=""><div><b>${esc(m.name)}</b><small>${esc([m.nameEn && m.nameEn !== m.name ? m.nameEn : '', arOk(m.type) ? m.type : ''].filter(Boolean).join(' · '))}</small></div>${arOk(m.score) ? `<span class="sc">${I.star} ${esc(m.score)}</span>` : ''}</div>`).join('');
+    res.className = 'smres nfs-grid';
+    res.innerHTML = '<h3 class="nfs-h">النتائج</h3>' + list.map(m => `<div class="smrow nfs-card" data-id="${esc(m.id)}"><img src="${esc(m.poster)}" alt="${esc(m.name)}"><b>${esc(m.name)}</b></div>`).join('');
     rows = [...res.querySelectorAll('.smrow')];
     rows.forEach((r, i) => { r.onmouseenter = () => setAct(i); r.onclick = () => pick(r.dataset.id); });
     setAct(0);
   };
   const run = async (q) => {
     const tk = ++smTok;
+    res.className = 'smres';
     res.innerHTML = '<div class="smempty"><p>جارٍ البحث…</p></div>';
     let list = []; try { list = await smSearch(q); } catch {}
     if (tk === smTok && $('#sm')) show(list);
@@ -1953,7 +1975,7 @@ document.addEventListener('keydown', (e) => {
   pushBg();
   if (window.api.onHidden) window.api.onHidden(() => document.querySelectorAll('video,audio').forEach(v => { try { v.pause(); } catch {} }));
   setTimeout(watchNew, 20000); setInterval(watchNew, 10 * 60 * 1000);   // فحص الحلقات الجديدة للمفضلة وآخر ما شاهدته
-  if (window.api.onNotifyOpen) window.api.onNotifyOpen((id) => openAr(id));
+  if (window.api.onNotifyOpen) window.api.onNotifyOpen((id, m) => { if (m && !arCache.has(id)) arCache.set(id, { id, name: m.name, nameEn: '', poster: m.poster || '', genres: '', score: '', synopsis: '' }); window.waAuto = m && m.ep ? 'first' : false; openAr(id, m && m.ep); });
   window.addEventListener('focus', () => { if (Date.now() - lastRef > 60000) arRefresh(); if (Date.now() - epLast > EP_EVERY) epCheck(false); });
   view.addEventListener('scroll', () => {
     if ($('#agrid') && view.scrollTop + view.clientHeight > view.scrollHeight - 400) arMore();

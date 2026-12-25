@@ -101,3 +101,6 @@ new MutationObserver(() => {
     s.classList.add('open'); s.scrollTop = 0;
   }, true);
 })();
+
+/* ظل ورا زر الرجوع ملي كتنزل الصفحة */
+document.querySelector('#view')?.addEventListener('scroll', (e) => document.body.classList.toggle('dsc', e.target.scrollTop > 30), { passive: true });

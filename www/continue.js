@@ -9,6 +9,8 @@
     store.set('cw', [{ ...keep, ...x }, ...list().filter(c => c.id !== x.id)].slice(0, 40));
   };
 
+  window.waPlayCw = (c) => { resume = c.t ? { id: c.id, ep: c.ep, t: c.t } : null; c.type && c.type !== 'ar' ? openMeta(c.type, c.id) : openAr(c.id, c.ep); };
+
   // فاش نضغط على حلقة
   document.addEventListener('click', (e) => {
     const b = e.target.closest('#view .eps button:not(.miss)'); if (!b) return;
@@ -17,7 +19,7 @@
       const ep = (b.textContent.match(/\d+(\.\d+)?/) || [''])[0];
       now = { id: h.id, name: h.name, poster: h.poster, ep };
       if (resume && (resume.id !== now.id || resume.ep !== ep)) resume = null;
-      save(now);
+      save({ ...now, n: ((list().find(c => c.id === now.id) || {}).n || 0) + 1 });
     }, 0);
   });
 

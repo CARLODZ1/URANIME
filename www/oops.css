@@ -1,5 +1,5 @@
 p.oops{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:calc(108px + env(safe-area-inset-top,0px)) 16px 16px}
-p.oops::before{content:"";width:100%;height:46vh;background:url(assets/oops.webp) center/contain no-repeat}
+p.oops::before{content:"";width:100%;height:46vh;display:none}
 p.oops.net::after{content:"تعذّر جلب البيانات، تحقّق من اتصالك بالإنترنت";order:1;font-weight:700;font-size:15px;color:var(--text)}
 p.oops button{order:2}
 #offline{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(24px + env(safe-area-inset-top,0px)) 24px calc(24px + env(safe-area-inset-bottom,0px));background:#050506;color:#f4f3ff;text-align:center;direction:rtl}
@@ -15,4 +15,4 @@ button.retry.busy svg.i{animation:retryspin .8s linear infinite}
 @keyframes retryspin{to{transform:rotate(360deg)}}
 p.oops::before{flex:none;min-height:180px}
 .toast.err{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
-.toast.err::before{content:"";width:140px;height:140px;background:url(assets/oops.webp) center/contain no-repeat}
+.toast.err::before{content:"";width:140px;height:140px;display:none}

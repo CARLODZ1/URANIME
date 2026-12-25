@@ -10,7 +10,7 @@
   };
   const t = setInterval(() => {
     const age = Date.now() - start;
-    if (age > 12000 || (age > 2000 && ready())) hide();
+    if (age > 12000 || (age > 2600 && ready())) hide();
   }, 200);
   s.onclick = hide;
 })();

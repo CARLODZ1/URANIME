@@ -134,6 +134,8 @@ html body header .brand .logo{height:30px!important;width:auto!important}
 html body header #q,html body header .search,html body header form{width:100%!important;max-width:none!important;margin:0!important;flex:0 0 auto!important;box-sizing:border-box}
 /* نزيدو المساحة تحت الهيدر الطويل باش ما يغطيش المحتوى */
 html body #view .sec:has(> .fbar),html body #view>.page{padding-top:calc(124px + env(safe-area-inset-top,0px))!important}
+/* صفحات الكاتيغوري: الهيدر فيه غير اللوغو و main راه مخلي 60px، بلا فراغ زايد */
+html body #view .sec:has(>#agrid):not(:has(>#dz)),html body #view>.page{padding-top:8px!important}
 
 /* ===== البحث: النتائج تحت الخانة حتى لآخر الشاشة وكتسكرولا ===== */
 #sm .smbox{display:flex!important;flex-direction:column;height:100vh!important;height:100dvh!important;max-height:none!important;width:100%!important;margin:0!important;box-sizing:border-box;padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px))!important}

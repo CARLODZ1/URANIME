@@ -265,3 +265,17 @@ html:not([data-th="light"]) body #dzNav button.on:first-child svg path{fill:#fff
 .cs-bell.on svg{fill:var(--text)}
 html body #more .mset span{display:flex;align-items:center;gap:12px}
 html body #more .mset svg.mi{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* ===== البوسترات: 3 فالسطر، حواف مربعة، بلا سمية فوق الصورة ===== */
+html body #view#view#view .grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+html body #view#view#view .grid .card,html body #view#view#view .grid .card::before,html body #view#view#view .grid .card::after,html body #view#view#view .grid .card img,html body #view#view#view .grid .card p,
+html body #view#view#view #dz .dz-new,html body #view#view#view #dz .dz-new img{border-radius:0!important}
+html body #view#view#view .grid .card{border:0!important;box-shadow:none!important}
+html body #view#view#view .grid .card:not(.ecard)>p{display:none!important}
+html body #view#view#view .grid .card:not(.ecard)::before,html body #view#view#view .grid .card:not(.ecard)::after{display:none!important}
+
+/* كل البوسترات فالتطبيق بحواف مربعة (ما عدا صور الشخصيات) */
+html body img:not(.ch img):not(#_):not(#_):not(#_):not(#_),
+html body :is(.card,.dz-new,.gcard,.nfs-card,.nfs-row,.mhero,.dz-ban):not(#_):not(#_):not(#_):not(#_),
+html body :is(.card,.dz-new,.gcard,.nfs-card,.mhero,.dz-ban):not(#_):not(#_):not(#_):not(#_)::before,
+html body :is(.card,.dz-new,.gcard,.nfs-card,.mhero,.dz-ban):not(#_):not(#_):not(#_):not(#_)::after{border-radius:0!important}

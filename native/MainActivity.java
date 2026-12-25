@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ImmersivePlugin.class);
         registerPlugin(DownloadsPlugin.class);
         registerPlugin(PlayerPlugin.class);
+        registerPlugin(NotifyPlugin.class);
         super.onCreate(savedInstanceState);
         // الشاشة كاملة حتى تحت الـ notch فـ الوضع الأفقي (باش ما يبقاش شريط رمادي فـ الجنب)
         if (android.os.Build.VERSION.SDK_INT >= 28) {

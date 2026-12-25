@@ -44,7 +44,16 @@ jobs:
         run: |
           JAVA=android/app/src/main/java/com/wayanime/app
           mkdir -p $JAVA
-          cp native/ImmersivePlugin.java native/DownloadsPlugin.java native/PlayerPlugin.java native/StreamProxy.java native/MainActivity.java $JAVA/
+          cp native/ImmersivePlugin.java native/DownloadsPlugin.java native/PlayerPlugin.java native/StreamProxy.java native/NotifyPlugin.java native/EpisodeWorker.java native/MainActivity.java native/PlayerActivity.java $JAVA/
+          # مشغل الحلقات المنزّلة
+          sed -i '0,/^dependencies {/s//dependencies {\n    implementation "androidx.media3:media3-exoplayer:1.2.1"\n    implementation "androidx.media3:media3-ui:1.2.1"/' android/app/build.gradle
+          sed -i 's#</application>#    <activity android:name=".PlayerActivity" android:exported="false" android:screenOrientation="sensorLandscape" android:configChanges="orientation|screenSize|keyboardHidden" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />\n    </application>#' android/app/src/main/AndroidManifest.xml
+          grep -q PlayerActivity android/app/src/main/AndroidManifest.xml && grep -q media3-ui android/app/build.gradle
+          # الإشعارات: WorkManager + الإذن
+          sed -i '0,/^dependencies {/s//dependencies {\n    implementation "androidx.work:work-runtime:2.9.1"/' android/app/build.gradle
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n</manifest>#' $M
+          grep -q 'work-runtime' android/app/build.gradle && grep -q POST_NOTIFICATIONS $M
 
       - name: App icon
         run: |

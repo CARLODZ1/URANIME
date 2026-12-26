@@ -79,7 +79,7 @@ jobs:
           cat > $RES/values/wa_icon_colors.xml <<'XML'
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
-              <color name="wa_icon_bg">#ffffff</color>
+              <color name="wa_icon_bg">#0b0b10</color>
           </resources>
           XML
           for x in ic_launcher ic_launcher_round; do
@@ -99,9 +99,9 @@ jobs:
           ./gradlew assembleDebug --no-daemon
 
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk "URANIME-${WA_TAG}.apk"
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk "ANIPLUS-${WA_TAG}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: URANIME-${{ env.WA_TAG }}
-          path: URANIME-${{ env.WA_TAG }}.apk
+          name: ANIPLUS-${{ env.WA_TAG }}
+          path: ANIPLUS-${{ env.WA_TAG }}.apk

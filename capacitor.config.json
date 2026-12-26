@@ -1,6 +1,6 @@
 {
   "appId": "com.wayanime.app",
-  "appName": "U`RANIME",
+  "appName": "ANIPLUS+",
   "webDir": "www",
   "backgroundColor": "#07060c",
   "server": { "androidScheme": "https", "cleartext": true },

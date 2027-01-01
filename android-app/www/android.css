@@ -1,0 +1,216 @@
+/* تخطيط الهاتف: القائمة تنزل لشريط سفلي، الهيدر مضغوط */
+html.android{-webkit-tap-highlight-color:transparent;--sab:env(safe-area-inset-bottom,0px);--sat:env(safe-area-inset-top,0px)}
+html.android body{height:100dvh}
+html.android header{height:calc(54px + var(--sat))!important;padding:var(--sat) 12px 0!important;gap:8px!important;background:linear-gradient(#000000f2,#000000b0)!important}
+html.android header .wc{display:none!important}
+html.android header .brand img.logo{height:30px;width:auto}
+html.android header .brand span{display:none}
+html.android header .sb{flex:1 1 auto;min-width:0}
+html.android header .sb input{display:block!important;min-width:0;width:100%;font-size:14px}
+html.android header #acct{display:none!important}
+html.android *{scrollbar-width:none}
+html.android ::-webkit-scrollbar{display:none}
+html.android input,html.android textarea{font-size:16px}
+html.android .hero{height:clamp(300px,52vh,420px)}
+html.android .grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))!important;gap:12px!important}
+html.android #side #nHome,html.android #side #nFav,html.android #side #nHist,html.android #side #nDl{display:flex!important}
+html.android #lmenu{display:none!important}
+
+
+/* ===== تخطيط بحال صفحة SUNSHINE ===== */
+html.android main{margin-inline-start:0!important;padding:calc(118px + var(--sat)) 14px calc(24px + var(--sab))!important}
+html.android #side{position:fixed!important;inset:calc(54px + var(--sat)) 0 auto 0!important;width:auto!important;height:52px!important;flex-direction:row!important;align-items:center;margin:0!important;padding:0 6px!important;border:0!important;border-radius:0!important;background:#000000f2!important;box-shadow:inset 0 -1px 0 var(--line);z-index:40;overflow:visible!important}
+html.android #side #sideT,html.android #side .ssep,html.android #side #nParty,html.android #lmenu{display:none!important}
+html.android #side .links{display:flex!important;flex-direction:row!important;flex:1;justify-content:space-around;gap:0!important}
+html.android #side .links button{display:flex!important;flex-direction:row!important;align-items:center;justify-content:center!important;gap:7px!important;position:relative;width:auto!important;min-width:48px;height:52px!important;padding:0 10px!important;border:0!important;border-radius:0!important;clip-path:none!important;background:none!important;color:var(--soft)!important;font:800 14px Tajawal,sans-serif!important}
+html.android #side .links button .lb{display:none!important}
+html.android #side .links button.on{color:var(--ink)!important}
+html.android #side .links button.on .lb{display:block!important;white-space:nowrap}
+html.android #side .links button::after{content:"";display:block!important;position:absolute;inset:auto 4px 0;height:3px;background:var(--ac);transform:scaleX(0)}
+html.android #side .links button.on::after{transform:scaleX(1)}
+html.android #side svg.i{width:22px!important;height:22px!important}
+html.android #side .links button.on svg.i{color:var(--ac)}
+html.android #side .sbot{position:static!important;flex-direction:row!important;margin:0!important;padding:0!important;background:none!important}
+html.android button{font-family:Tajawal,sans-serif;touch-action:manipulation}
+html.android button:active{transform:scale(.96)}
+html.android .toptabs{justify-content:center;gap:8px}
+html.android .toptabs .tt{--c:14px;min-height:46px;padding:0 22px}
+html.android .hbtn,html.android .primary,html.android #gate button.go,html.android .smgo{--c:18px;width:100%;min-height:56px;justify-content:center;align-items:center;gap:10px;font-size:17px}
+html.android .chip,html.android .gbtn,html.android .gi{--c:10px;min-height:42px;padding:0 18px}
+html.android .eps button{min-width:48px;min-height:48px}
+html.android .hbtns{flex-direction:column;align-self:stretch;width:100%;gap:10px}
+
+/* ===== خط Fustat ===== */
+html.android body,html.android body *{font-family:'Fustat','Tajawal','Noto Sans',sans-serif!important}
+/* ===== خانة البحث بلا حافة بنفسجية ===== */
+html.android .sb,html.android .sb:hover,html.android .sb:focus-within,html.android .smin,html.android .smin:focus-within{box-shadow:none!important;border:0!important;outline:0!important}
+html.android .sb:focus-within{background:var(--g)!important}
+html.android .sb input:focus,html.android .sb input:focus-visible,html.android .sb button:focus-visible,html.android #smq:focus,html.android #smq:focus-visible{box-shadow:none!important;border:0!important;outline:0!important}
+html.android .sb:hover button,html.android .sb:focus-within button{color:var(--soft)}
+/* ===== تصميم anispeed ===== */
+html.android{--ac:#6c4dff;--a1:#6c4dff;--ac2:#9d8cff;--bg:#09061a;--g:#17122e}
+html.android body{background:radial-gradient(120% 60% at 100% 75%,#1d1250 0,transparent 60%),radial-gradient(90% 35% at 0 0,#1a1048 0,transparent 70%),#09061a!important}
+html.android header{background:#0d0926f2!important;direction:ltr}
+html.android header .sb,html.android #side,html.android header #dlPill{display:none!important}
+html.android header .brand{display:flex;align-items:center;gap:8px}
+html.android header .brand span{display:inline!important;font-size:25px;font-weight:800;color:#fff}
+html.android header .sp{flex:1}
+.uib{background:none;border:0;color:#d9d6ea;padding:8px}
+.uib svg,#unav svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+html.android main{padding:calc(66px + var(--sat)) 14px calc(86px + var(--sab))!important}
+html.android .sec{padding:0 0 20px}
+#unav{position:fixed;inset:auto 0 0;z-index:80;display:flex;justify-content:space-around;padding:8px 0 calc(8px + var(--sab));background:#120d2ef5;border:1px solid #ffffff1a;border-radius:22px 22px 0 0}
+#unav button{background:none;border:0;color:#9a95b3;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;min-width:80px}
+#unav button.on{color:#8b72ff}
+html.android .hhero{height:248px!important;min-height:0;margin:0 0 30px;border-radius:18px;overflow:visible;background:none}
+html.android .hhero::after{display:none}
+html.android .hhero .hslide{border-radius:18px;overflow:hidden}
+html.android .hhero .hbg{display:block!important;inset:0;filter:none;transform:none;background-size:cover;background-position:center 25%}
+html.android .hhero .hslide::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(270deg,#100a2cf5 25%,#100a2c99 55%,transparent)}
+html.android .hhero .hinner{position:absolute;z-index:2;inset:0!important;width:auto!important;padding:18px;justify-content:center;align-items:flex-start}
+html.android .hhero .hpost,html.android .hhero .hdesc,html.android .hhero .hbtn.ghost,html.android .hhero .hann .abub,html.android .hhero .hbody .sub+.sub{display:none!important}
+html.android .hhero .hbody{text-align:start;flex:none;max-width:70%}
+html.android .hhero .hbody h2{font-size:25px!important}
+html.android .hhero .hbtns{width:auto;align-self:flex-start;margin-top:10px}
+html.android .hhero .hbtn{border-radius:10px!important;min-height:42px;width:auto;flex:none;clip-path:none}
+html.android .hhero .hstrip{position:absolute;inset:auto 0 -22px;display:flex;justify-content:center;padding:0;background:none}
+html.android .hhero .hstrip small{display:none}
+html.android .hhero .hstrip .row{display:flex;gap:8px;justify-content:center}
+html.android .hhero .hth{width:9px!important;height:9px!important;min-width:0;min-height:0;padding:0;border:0;border-radius:50%;clip-path:none;background:#45405f!important}
+html.android .hhero .hth.on{background:#7b61ff!important}
+html.android .hhero .hth span{display:none}
+html.android .hhero .hann{display:none}
+html.android .hhero+.sec{margin:0}
+#ucont h3{margin:6px 0 10px;font-size:21px}
+#ucont .t{display:flex;gap:12px;overflow-x:auto;margin-bottom:18px}
+#ucont button{flex:0 0 46%;background:none;border:0;padding:0;color:#fff;text-align:start}
+#ucont img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px}
+#ucont p{margin:6px 0 0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.android .grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px 10px!important}
+html.android .card img{border-radius:12px!important;clip-path:none!important}
+html.android .card p{font-size:13px}
+html.android .epb{background:#6c4dff;border-radius:6px;clip-path:none}
+html.android #sm{inset:0 0 calc(64px + var(--sab));padding:calc(16px + var(--sat)) 14px 0;background:#09061a;overflow:auto;display:block}
+html.android .smbox{width:100%}
+html.android .smin{height:58px!important;border:1.5px solid #7b61ff!important;border-radius:16px!important;clip-path:none!important;background:#17122e!important;box-shadow:0 0 22px #6c4dff40!important;display:flex;align-items:center;gap:10px;padding:0 14px}
+#usr h3{margin:22px 0 8px;font-size:19px}
+#usr button{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;color:#fff;padding:7px 0;font-size:15px;text-align:start}
+#usr img{width:46px;height:60px;object-fit:cover;border-radius:8px}
+#usr b{color:#8b72ff;width:16px}
+html.android .hero.pbg{margin:0 -14px;height:auto;min-height:0}
+html.android .hero .hwrap{display:flex;flex-direction:column;align-items:flex-start;padding:0 14px 6px}
+html.android .hero .hposter{width:calc(100% + 28px)!important;max-width:none;margin:0 -14px 10px;aspect-ratio:16/10;height:auto;object-fit:cover;object-position:center 25%;border-radius:0;clip-path:none}
+html.android .hero .primary,html.android .hero #fav{width:auto;border-radius:12px;clip-path:none;min-height:46px}
+html.android .tabs button{background:none!important;border:0;clip-path:none}
+html.android .tabs button.on{box-shadow:inset 0 -3px 0 #6c4dff}
+html.android .eps{display:flex!important;flex-direction:column;gap:10px}
+html.android .eps button{width:100%;min-height:62px;text-align:start;border-radius:12px!important;clip-path:none!important;background:#17122e!important;padding:0 16px}
+html.android .eps button.on{box-shadow:inset 0 0 0 2px #6c4dff}
+#usplash{position:fixed;inset:0;z-index:200;background:#0d0a26 url(assets/splash.jpg) center/cover;transition:opacity .4s}
+html.android .hero .hposter{display:block!important}
+html.android .hero .hwrap{position:relative;inset:auto;z-index:2;max-width:none;transform:none}
+html.android header .brand span{letter-spacing:0}
+#ulib{position:fixed;left:0;right:0;bottom:calc(68px + var(--sab));z-index:79;display:flex;justify-content:center;gap:8px}
+#ulib[hidden]{display:none}
+#ulib button{background:#17122e;border:1px solid #7b61ff66;color:#fff;border-radius:99px;padding:8px 18px}
+/* بلا زوايا دائرية */
+html.android :not(#_):not(#__),html.android :not(#_):not(#__)::before,html.android :not(#_):not(#__)::after{border-radius:0!important;clip-path:none!important}
+.hbtn.go{display:inline-flex!important;align-items:center;justify-content:center;gap:8px;padding-inline:20px}
+.hbtn.go .uplay{width:18px;height:18px;fill:currentColor;stroke:none;flex:none}
+/* صفحة التفاصيل */
+html.android .hero .htext{width:100%;max-width:none;text-align:start}
+html.android .hero h2{font-size:30px!important}
+html.android .hero .acts{display:flex;flex-wrap:nowrap;gap:10px;margin:14px 0}
+html.android .hero .acts button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin:0;border:1.5px solid #ffffff55;background:none;color:#fff}
+html.android .hero .acts #watch{background:#6c4dff!important;border-color:#6c4dff}
+html.android .hero .acts svg{width:20px;height:20px}
+html.android .hero .hmeta{display:flex;gap:14px;flex-wrap:wrap}
+html.android .hero.pbg,html.android .hero.pbg::before{background-color:transparent}
+/* البوستر يذوب للأسفل والأزرار داخلة فيه */
+html.android .hero.pbg,html.android .hero.pbg::before{background:#09061a00}
+html.android .hero.pbg::before{display:none}
+html.android .hero .hposter{aspect-ratio:3/4;margin-bottom:0;box-shadow:none;background:none;-webkit-mask-image:linear-gradient(#000 55%,transparent 98%);mask-image:linear-gradient(#000 55%,transparent 98%)}
+html.android .hero .htext{position:relative;z-index:3;margin-top:-140px;text-shadow:0 2px 12px #000c}
+#unav svg.uic,.uib svg.uic{width:28px;height:28px;fill:currentColor;stroke:none}
+#unav button.on svg.uic,.uib svg.uic{fill:url(#ug);stroke:#b98cff;stroke-width:.4;filter:drop-shadow(0 0 5px #7b61ff99)}
+#unav svg.uic,.uib svg.uic,.uplay{stroke:#b98cff;stroke-width:1;stroke-linejoin:round}
+#unav button:not(.on) svg.uic{fill:url(#ug);stroke:#b98cff;opacity:.5}
+/* هيرو الرئيسية يتلاشى ويتداخل مع البوسترات */
+html.android .hhero{margin:0 -14px!important;height:400px!important}
+html.android .hhero .hbg,html.android .hhero .hslide::before{-webkit-mask-image:linear-gradient(#000 55%,transparent 98%);mask-image:linear-gradient(#000 55%,transparent 98%)}
+html.android .hhero .hslide::before{background:linear-gradient(270deg,#09061ad9 20%,transparent 75%)}
+html.android .hhero .hinner{padding-bottom:80px!important;justify-content:flex-end}
+html.android .hhero .hstrip{bottom:58px!important;z-index:3}
+html.android #ucont,html.android .hhero+.sec{position:relative;z-index:4;margin-top:-48px!important}
+html.android .hhero .hth{background:#8a85a8!important}html.android .hhero .hth.on{background:#7b61ff!important}
+html.android .hhero,html.android .hhero .hslide{background:none!important;box-shadow:none!important;border:0!important}html.android .hhero .hslide::after{display:none!important}
+/* لوغو أبيض في الوسط فوق الهيرو */
+html.android header .brand{position:absolute;left:50%;top:calc(50% + var(--sat)/2);transform:translate(-50%,-50%)}
+html.android header .brand .logo{height:46px!important;width:auto!important;filter:brightness(0) invert(1)}
+html.android body:has(#view .hhero) header{background:linear-gradient(#09061a99,transparent)!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important}
+html.android body:has(#view .hhero) header::before,html.android body:has(#view .hhero) header::after{display:none!important}
+html.android body:has(#view .hhero) main{padding-top:0!important}
+html.android .hhero{height:450px!important}
+/* أيقونات بيضاء */
+html.android #unav button svg.uic{fill:#fff!important;stroke:#fff!important;filter:none!important}
+html.android #unav button:not(.on) svg.uic{opacity:.55}
+html.android #unav button.on{color:#fff}
+html.android header .brand .logo{height:58px!important}
+/* زر المشاهدة في الرئيسية: أيقونة فقط */
+html.android .hhero .hbtn.go span{display:none}
+html.android .hhero .hbtn.go{width:58px!important;height:58px;min-width:0;padding:0!important;gap:0}
+html.android .hhero .hbtn.go .uplay{width:26px;height:26px}
+/* خط Fustat مدمج داخل التطبيق */
+@font-face{font-family:'Fustat';src:url('assets/Fustat.ttf') format('truetype');font-weight:200 800;font-display:swap}
+html.android:not(#_),html.android:not(#_) :not(#__),html.android:not(#_) :not(#__)::placeholder{font-family:'Fustat',sans-serif!important}
+/* رجوع كتابة «شاهد الآن» */
+html.android .hhero .hbtn.go span{display:inline}
+html.android .hhero .hbtn.go{width:auto!important;height:auto;min-height:48px;padding:0 24px!important;gap:10px}
+html.android .hhero .hbtn.go .uplay{width:18px;height:18px}
+/* أقسام الرئيسية */
+html.android #ftop,html.android #fsec,html.android #ftog{display:none!important}
+#ucats{position:relative;z-index:5;margin:0 0 16px}
+#ucats .t,#ucats .g{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+#ucats .g{flex-wrap:wrap;margin-top:10px}
+#ucats .g[hidden]{display:none}
+#ucats button{flex:none;background:#17122ee6;border:1px solid #ffffff26;color:#fff;padding:9px 16px;font-size:14px}
+#ucats button.on{background:#6c4dff;border-color:#6c4dff}
+html.android .hhero+#ucats{margin-top:-48px}
+html.android #ucats+#ucont{margin-top:0!important}
+/* صورة مستطيل ANISPEED في الإعدادات */
+html.android .appcard{height:210px;background:#0f0f0d url(assets/stcard.jpg) left center/auto 100% no-repeat!important;align-items:flex-end!important;justify-content:flex-start;padding:16px!important}
+html.android .appcard img{display:none}
+html.android .appcard div{text-shadow:0 2px 8px #000}
+/* كتابة anispeed كصورة حدا الفتاة */
+html.android .appcard{background-position:-36px center!important}
+html.android .appcard div b{display:block;width:150px;aspect-ratio:5/1;font-size:0!important;background:url(assets/wordmark.png) center/contain no-repeat;filter:drop-shadow(0 0 6px #7b61ff)}
+html.android .appcard div small{display:block;text-align:center}
+html.android .appcard div small{display:none!important}
+/* بلا شريط أسود فوق */
+html.android:not(#_) body header{background:linear-gradient(#09061acc,transparent)!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html.android:not(#_) body header::before,html.android:not(#_) body header::after{display:none!important}
+/* عنوان الإعدادات في الوسط */
+html.android #view :has(> #tbt){justify-content:center!important;position:relative;text-align:center}
+html.android #view :has(> #tbt) #tbb{position:absolute;inset-inline-start:0;top:50%;transform:translateY(-50%)}
+html.android #view #tbt{display:block;text-align:center}
+/* قائمة السيرفرات */
+html.android .streams{display:flex;flex-direction:column;gap:10px}
+html.android .streams .srow{display:flex;gap:8px}
+html.android .streams button[data-i]{flex:1;display:flex;align-items:center;gap:12px;min-height:58px;padding:0 16px;background:#17122e;border:1px solid #ffffff1f;color:#fff;font-size:16px;text-align:start}
+html.android .streams button svg{width:20px;height:20px;flex:none}
+html.android .streams .dlb{width:58px;flex:none;display:flex;align-items:center;justify-content:center;background:#6c4dff;border:0;color:#fff;padding:0}
+/* أيقونة المشاهدة والمفضلة */
+html.android .hero .acts button{gap:10px!important;line-height:1}
+html.android .hero .acts button svg.uplay,html.android .hero .acts button svg.uheart{width:22px!important;height:22px!important;flex:none;margin:0}
+html.android .hero .acts button svg.uplay{stroke:currentColor;stroke-width:2.2}
+html.android .hero .acts button span{line-height:22px}
+html.android #view > #ucont{margin-top:0!important}
+html.android #ulib{bottom:calc(88px + var(--sab))}
+
+/* شاشة التحميل: لوغو كيدور */
+#usplash{background:#0d0a26!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px}
+#usplash .uspin{width:165px;height:165px;animation:uspin 1.4s linear infinite}
+#usplash .uword{width:220px}
+@keyframes uspin{to{transform:rotate(360deg)}}
+#usplash .uwait{margin:0;font:700 18px 'Tajawal',sans-serif;color:#c9c6e8}
+body:has(#pl) #unav{display:none!important}

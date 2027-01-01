@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer, webUtils } = require('electron');
+const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
   get: (url) => ipcRenderer.invoke('addon:get', url),
   text: (url) => ipcRenderer.invoke('addon:text', url),
@@ -9,12 +9,14 @@ contextBridge.exposeInMainWorld('api', {
   notify: (o) => ipcRenderer.invoke('notify:show', o),
   onNotifyOpen: (cb) => ipcRenderer.on('notify:open', (_e, id) => cb(id)),
   anilistDesc: (names) => ipcRenderer.invoke('anilist:desc', names),
-  schedule: (d) => ipcRenderer.invoke('anilist:schedule', d),
+  anilistRelated: (names) => ipcRenderer.invoke('anilist:related', names),
   anilistChars: (id) => ipcRenderer.invoke('anilist:chars', id),
+  cast: (title, isMovie) => ipcRenderer.invoke('cast:get', title, !!isMovie),
+  castPerson: (id) => ipcRenderer.invoke('cast:person', id),
   torrent: (opts) => ipcRenderer.invoke('torrent:start', opts),
   transcode: (url) => ipcRenderer.invoke('transcode:start', url),
-  media: { probe: (u) => ipcRenderer.invoke('media:probe', u), start: (o) => ipcRenderer.invoke('media:start', o), stop: () => ipcRenderer.invoke('media:stop'), subs: (o) => ipcRenderer.invoke('media:subs', o), open: () => ipcRenderer.invoke('media:open'), serve: (p) => ipcRenderer.invoke('media:serve', p), subFile: (p) => ipcRenderer.invoke('media:subfile', p) },
-  pathOf: (f) => { try { return webUtils.getPathForFile(f); } catch { return f && f.path || ''; } },
+  acct: { me: () => ipcRenderer.invoke('acct:me'), login: (o) => ipcRenderer.invoke('acct:login', o), logout: () => ipcRenderer.invoke('acct:logout'), site: () => ipcRenderer.invoke('acct:site') },
+  sync: { get: () => ipcRenderer.invoke('sync:get'), put: (b) => ipcRenderer.invoke('sync:put', b) },
   win: { min: () => ipcRenderer.invoke('win:min'), max: () => ipcRenderer.invoke('win:max'), close: () => ipcRenderer.invoke('win:close') },
   ar: {
     list: (o) => ipcRenderer.invoke('ar:list', o),
@@ -23,12 +25,18 @@ contextBridge.exposeInMainWorld('api', {
     streams: (ep) => ipcRenderer.invoke('ar:streams', ep),
     direct: (u) => ipcRenderer.invoke('ar:direct', u)
   },
-  dub: { latest: () => ipcRenderer.invoke('dub:latest'), list: () => ipcRenderer.invoke('dub:list'), search: (q) => ipcRenderer.invoke('dub:search', q), detail: (id) => ipcRenderer.invoke('dub:detail', id), episodes: (id) => ipcRenderer.invoke('dub:episodes', id), streams: (o) => ipcRenderer.invoke('dub:streams', o) },
+  anilistCover: (n) => ipcRenderer.invoke('anilist:cover', n),
+  dl: { list: () => ipcRenderer.invoke('dl:list'), start: (j) => ipcRenderer.invoke('dl:start', j), cancel: (k) => ipcRenderer.invoke('dl:cancel', k), remove: (k) => ipcRenderer.invoke('dl:delete', k), onProgress: (cb) => ipcRenderer.on('dl:progress', (_e, p) => cb(p)) },
+  host: { resolve: (u) => ipcRenderer.invoke('host:resolve', u), check: (u) => ipcRenderer.invoke('host:check', u) },
+  sd: { catalog: (o) => ipcRenderer.invoke('sd:catalog', o), meta: (id) => ipcRenderer.invoke('sd:meta', id), streams: (r) => ipcRenderer.invoke('sd:streams', r) },
   custom: { list: () => ipcRenderer.invoke('custom:list'), open: () => ipcRenderer.invoke('custom:open') },
-  resolveHost: (u) => ipcRenderer.invoke('host:resolve', u),
-  html: (url) => ipcRenderer.invoke('web:html', url),
-  htmlBrowser: (url) => ipcRenderer.invoke('web:browserHtml', url),
-  update: { onState: (cb) => ipcRenderer.on('update:state', (_e, s) => cb(s)), state: () => ipcRenderer.invoke('update:state'), install: () => ipcRenderer.invoke('update:install') },
-  logos: () => ipcRenderer.invoke('logos:list'),
+  sources: { domains: () => ipcRenderer.invoke('sources:domains') },
+  manga: (path) => ipcRenderer.invoke('manga:api', path),
+  mlk: (url, post) => ipcRenderer.invoke('mlk:get', url, post),
+  update: { version: () => ipcRenderer.invoke('app:version'), check: () => ipcRenderer.invoke('update:check'), install: (url) => ipcRenderer.invoke('update:install', url), onProgress: (cb) => ipcRenderer.on('update:progress', (_e, p) => cb(p)) },
+  wp: { name: () => ipcRenderer.invoke('wp:name'), fs: (on) => ipcRenderer.invoke('wp:fs', on) },
+  rpc: { set: (a) => ipcRenderer.invoke('rpc:set', a), enable: (on) => ipcRenderer.invoke('rpc:enable', on) },
+  announce: () => ipcRenderer.invoke('announce:get'),
+  zoom: { get: () => ipcRenderer.invoke('zoom:get'), set: (z) => ipcRenderer.invoke('zoom:set', z) },
   openExternal: (url) => ipcRenderer.invoke('open:external', url)
 });

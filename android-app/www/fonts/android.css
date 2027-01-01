@@ -1,0 +1,41 @@
+/* تخطيط الهاتف: القائمة تنزل لشريط سفلي، الهيدر مضغوط */
+html.android{-webkit-tap-highlight-color:transparent;--sab:env(safe-area-inset-bottom,0px);--sat:env(safe-area-inset-top,0px)}
+html.android body{height:100dvh}
+html.android header{height:calc(54px + var(--sat))!important;padding:var(--sat) 12px 0!important;gap:8px!important;background:linear-gradient(#000000f2,#000000b0)!important}
+html.android header .wc{display:none!important}
+html.android header .brand img.logo{height:30px;width:auto}
+html.android header .brand span{display:none}
+html.android header .sb{flex:1 1 auto;min-width:0}
+html.android header .sb input{display:block!important;min-width:0;width:100%;font-size:14px}
+html.android header #acct{display:none!important}
+html.android *{scrollbar-width:none}
+html.android ::-webkit-scrollbar{display:none}
+html.android input,html.android textarea{font-size:16px}
+html.android .hero{height:clamp(300px,52vh,420px)}
+html.android .grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))!important;gap:12px!important}
+html.android #side #nHome,html.android #side #nFav,html.android #side #nHist,html.android #side #nDl{display:flex!important}
+html.android #lmenu{display:none!important}
+
+
+/* ===== تخطيط بحال صفحة SUNSHINE ===== */
+html.android main{margin-inline-start:0!important;padding:calc(118px + var(--sat)) 14px calc(24px + var(--sab))!important}
+html.android #side{position:fixed!important;inset:calc(54px + var(--sat)) 0 auto 0!important;width:auto!important;height:52px!important;flex-direction:row!important;align-items:center;margin:0!important;padding:0 6px!important;border:0!important;border-radius:0!important;background:#000000f2!important;box-shadow:inset 0 -1px 0 var(--line);z-index:40;overflow:visible!important}
+html.android #side #sideT,html.android #side .ssep,html.android #side #nParty,html.android #lmenu{display:none!important}
+html.android #side .links{display:flex!important;flex-direction:row!important;flex:1;justify-content:space-around;gap:0!important}
+html.android #side .links button{display:flex!important;flex-direction:row!important;align-items:center;justify-content:center!important;gap:7px!important;position:relative;width:auto!important;min-width:48px;height:52px!important;padding:0 10px!important;border:0!important;border-radius:0!important;clip-path:none!important;background:none!important;color:var(--soft)!important;font:800 14px Tajawal,sans-serif!important}
+html.android #side .links button .lb{display:none!important}
+html.android #side .links button.on{color:var(--ink)!important}
+html.android #side .links button.on .lb{display:block!important;white-space:nowrap}
+html.android #side .links button::after{content:"";display:block!important;position:absolute;inset:auto 4px 0;height:3px;background:var(--ac);transform:scaleX(0)}
+html.android #side .links button.on::after{transform:scaleX(1)}
+html.android #side svg.i{width:22px!important;height:22px!important}
+html.android #side .links button.on svg.i{color:var(--ac)}
+html.android #side .sbot{position:static!important;flex-direction:row!important;margin:0!important;padding:0!important;background:none!important}
+html.android button{font-family:Tajawal,sans-serif;touch-action:manipulation}
+html.android button:active{transform:scale(.96)}
+html.android .toptabs{justify-content:center;gap:8px}
+html.android .toptabs .tt{--c:14px;min-height:46px;padding:0 22px}
+html.android .hbtn,html.android .primary,html.android #gate button.go,html.android .smgo{--c:18px;width:100%;min-height:56px;justify-content:center;align-items:center;gap:10px;font-size:17px}
+html.android .chip,html.android .gbtn,html.android .gi{--c:10px;min-height:42px;padding:0 18px}
+html.android .eps button{min-width:48px;min-height:48px}
+html.android .hbtns{flex-direction:column;align-self:stretch;width:100%;gap:10px}

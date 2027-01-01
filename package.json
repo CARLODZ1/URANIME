@@ -1,17 +1,65 @@
 {
-  "name": "wayanime-android",
-  "version": "2.6.0",
-  "private": true,
-  "description": "WayAnime Android (Capacitor)",
-  "dependencies": {
-    "@capacitor/android": "^6.2.0",
-    "@capacitor/app": "^6.0.2",
-    "@capacitor/cli": "^6.2.0",
-    "@capacitor/core": "^6.2.0",
-    "@capacitor/screen-orientation": "^6.0.2",
-    "@capacitor/status-bar": "^6.0.1"
-  },
+  "name": "sunanime",
+  "productName": "ANISPEED",
+  "version": "1.2.6",
+  "description": "ANISPEED - anime desktop client",
+  "main": "main.js",
   "scripts": {
-    "postinstall": "node tools/make-catalog.js"
-  }
+    "start": "electron .",
+    "build": "electron-builder --win"
+  },
+  "build": {
+    "appId": "com.waytrk.app",
+    "productName": "ANISPEED",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "files": [
+      "**/*",
+      "!README.md",
+      "!build/**",
+      "!dist/**",
+      "!build-installer.bat"
+    ],
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**"
+    ],
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "allowElevation": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "ANISPEED",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/uninstallerSidebar.bmp",
+      "installerHeader": "build/installerHeader.bmp",
+      "include": "build/installer.nsh"
+    },
+    "artifactName": "SUNanime-Setup-${version}.${ext}",
+    "copyright": "Copyright © carlodz"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "dependencies": {
+    "webtorrent": "1.9.7",
+    "ffmpeg-static": "^5.2.0"
+  },
+  "author": "carlodz"
 }

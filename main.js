@@ -1,9 +1,37 @@
-const { app, BrowserWindow, ipcMain, shell, Notification, Tray, Menu, nativeImage, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Notification, Tray, Menu, nativeImage, safeStorage, protocol } = require('electron');
+// بروتوكول داخلي لصور المانجا (البوسترات + صفحات الفصول): الطلب كيدوز من هنا بـ User-Agent صحيح وإعادة محاولة
+protocol.registerSchemesAsPrivileged([{ scheme: 'mgimg', privileges: { standard: true, secure: true, supportFetchAPI: true, bypassCSP: true } }]);
 const path = require('path');
 const os = require('os');
 const http = require('http');
 const { spawn } = require('child_process');
 const WebTorrent = require('webtorrent');
+
+// كاش ديال الصور على القرص (500MB) باش البوسترات ما تتحملش مرة أخرى
+app.commandLine.appendSwitch('disk-cache-size', String(500 * 1024 * 1024));
+
+// ===== كاش للروابط والطلبات: نفس الطلب ما كيتعاودش (TTL) + طلبين فنفس الوقت كيتجمعو + إلا طاح السيرفر كنرجعو القديم =====
+const MEMO_TTL = { 'addon:get': 300e3, 'addon:text': 300e3, 'ar:episodes': 600e3, 'ar:streams': 420e3, 'ar:direct': 420e3, 'web:html': 300e3, 'sd:catalog': 300e3, 'sd:meta': 600e3, 'sd:streams': 300e3 };
+const memoOk = (v) => v != null && !(Array.isArray(v) && !v.length) && !(v && Array.isArray(v.streams) && !v.streams.length);
+const _ipcHandle = ipcMain.handle.bind(ipcMain);
+ipcMain.handle = (ch, fn) => {
+  const ttl = MEMO_TTL[ch]; if (!ttl) return _ipcHandle(ch, fn);
+  const store = new Map(), inflight = new Map();
+  return _ipcHandle(ch, (e, ...args) => {
+    const k = JSON.stringify(args), hit = store.get(k);
+    if (hit && Date.now() - hit.t < ttl) return hit.v;
+    if (inflight.has(k)) return inflight.get(k);
+    const p = (async () => {
+      try {
+        const v = await fn(e, ...args);
+        if (memoOk(v)) { store.set(k, { t: Date.now(), v }); if (store.size > 150) store.delete(store.keys().next().value); }
+        return v;
+      } catch (err) { if (hit) return hit.v; throw err; }
+      finally { inflight.delete(k); }
+    })();
+    inflight.set(k, p); return p;
+  });
+};
 
 let mainWin = null, tray = null, quitting = false, hintShown = false;
 const bg = { keep: true, autostart: false };
@@ -12,9 +40,9 @@ function makeTray() {
   if (tray) return;
   try {
     tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'assets', 'icon.png')).resize({ width: 16, height: 16 }));
-    tray.setToolTip('WayAnime');
+    tray.setToolTip('ANISPEED');
     tray.setContextMenu(Menu.buildFromTemplate([
-      { label: 'فتح WayAnime', click: showMain },
+      { label: 'فتح ANISPEED', click: showMain },
       { type: 'separator' },
       { label: 'إغلاق نهائي', click: () => { quitting = true; app.quit(); } }
     ]));
@@ -23,8 +51,8 @@ function makeTray() {
 }
 function createWindow() {
   const win = new BrowserWindow({
-    width: 1280, height: 820, minWidth: 980, minHeight: 600,
-    title: 'WayAnime', icon: path.join(__dirname, 'assets', 'icon.png'), backgroundColor: '#07060c', frame: false, autoHideMenuBar: true,
+    width: 1280, height: 820, minWidth: 420, minHeight: 360,
+    title: 'ANISPEED', icon: path.join(__dirname, 'assets', 'icon.png'), backgroundColor: '#07060c', frame: false, autoHideMenuBar: true,
     show: !process.argv.includes('--hidden'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, backgroundThrottling: false }
   });
@@ -35,9 +63,24 @@ function createWindow() {
       e.preventDefault();
       win.hide();
       win.webContents.send('app:hidden');   // نوقفو الفيديو
-      if (!hintShown && Notification.isSupported()) { hintShown = true; new Notification({ title: 'WayAnime', body: 'التطبيق مازال خدام فـ الخلفية باش يجيك إشعار بالحلقات الجديدة. من أيقونة الـ tray تقدر تفتحو أو تسكّرو نهائياً.', icon: path.join(__dirname, 'assets', 'icon.png') }).show(); }
+      if (!hintShown && Notification.isSupported()) { hintShown = true; new Notification({ title: 'ANISPEED', body: 'التطبيق ما زال يعمل في الخلفية ليصلك إشعار بالحلقات الجديدة. يمكنك فتحه أو إغلاقه نهائياً من أيقونة الـ tray.', icon: path.join(__dirname, 'assets', 'icon.png') }).show(); }
     }
   });
+  // تكبير/تصغير: Ctrl + / Ctrl - / Ctrl 0 (والعجلة مع Ctrl)، ويتحفظ
+  const zf = path.join(app.getPath('userData'), 'zoom.json');
+  let zoom = 1; try { zoom = Number(JSON.parse(require('fs').readFileSync(zf, 'utf8')).z) || 1; } catch {}
+  const setZoom = (z) => { zoom = Math.min(2, Math.max(0.5, Math.round(z * 20) / 20)); win.webContents.setZoomFactor(zoom); try { require('fs').writeFileSync(zf, JSON.stringify({ z: zoom })); } catch {} };
+  win.webContents.on('did-finish-load', () => win.webContents.setZoomFactor(zoom));
+  win.webContents.on('before-input-event', (e, i) => {
+    if (i.type !== 'keyDown' || !(i.control || i.meta)) return;
+    if (i.key === '+' || i.key === '=') { setZoom(zoom + 0.1); e.preventDefault(); }
+    else if (i.key === '-' || i.key === '_') { setZoom(zoom - 0.1); e.preventDefault(); }
+    else if (i.key === '0') { setZoom(1); e.preventDefault(); }
+  });
+  win.webContents.on('zoom-changed', (_e, dir) => setZoom(zoom + (dir === 'in' ? 0.1 : -0.1)));
+  ipcMain.removeHandler('zoom:get'); ipcMain.removeHandler('zoom:set');
+  ipcMain.handle('zoom:get', () => zoom);
+  ipcMain.handle('zoom:set', (_e, z) => { setZoom(Number(z) || 1); return zoom; });
   win.setMenuBarVisibility(false);
   win.webContents.on('console-message', (...a) => console.log('[renderer]', a[2]));
   win.webContents.on('did-fail-load', (_e, code, desc) => console.log('[load failed]', code, desc));
@@ -48,14 +91,246 @@ function createWindow() {
 // الطلبات للإضافات من العملية الرئيسية (بدون CORS)
 ipcMain.handle('addon:get', async (_e, url) => {
   if (!/^https?:\/\//i.test(url)) throw new Error('رابط غير صالح');
-  const res = await fetch(url, { headers: { 'User-Agent': 'WayAnime' } });
+  const res = await fetch(url, { headers: { 'User-Agent': 'ANISPEED' } });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   return res.json();
 });
 
+// ===== حساب موقع البطاقات: نفس اسم المستخدم وكلمة السر ديال الموقع =====
+// بدّل العنوان هنا (أو حطو فـ متغير البيئة CARDS_SITE) بعنوان موقع البطاقات ديالك.
+const CARDS_SITE = String(process.env.CARDS_SITE || 'https://anime-cards-iei9.onrender.com').replace(/\/+$/, '');
+const sessFile = () => path.join(app.getPath('userData'), 'cards-session.bin');
+function readSid() {
+  try {
+    const raw = require('fs').readFileSync(sessFile());
+    return safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(raw) : raw.toString('utf8');
+  } catch { return ''; }
+}
+function saveSid(sid) {
+  try {
+    if (!sid) return require('fs').rmSync(sessFile(), { force: true });
+    require('fs').writeFileSync(sessFile(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(sid) : Buffer.from(sid, 'utf8'));
+  } catch (e) { console.log('[acct] save failed', e.message); }
+}
+const absUrl = (u) => {
+  if (u && typeof u === 'object') u = u.url || u.src || u.path || '';
+  u = (typeof u === 'string' || typeof u === 'number') ? String(u).trim() : '';
+  if (!u) return '';
+  if (/^https?:\/\//i.test(u) || /^data:image\//i.test(u)) return u;
+  return CARDS_SITE + (u.startsWith('/') ? '' : '/') + u;
+};
+async function fetchMe(sid) {
+  const r = await fetch(CARDS_SITE + '/api/me', { headers: { Cookie: 'sid=' + sid, 'User-Agent': 'ANISPEED' }, signal: AbortSignal.timeout(15000) });
+  if (r.status === 401) return null;
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json(); const u = j && j.user; if (!u) return null;
+  return { username: String(u.username || ''), pts: Number(u.pts) || 0, pic: absUrl(u.pic || u.avatar || '') };
+}
+ipcMain.handle('acct:me', async () => {
+  const sid = readSid(); if (!sid) return { user: null };
+  try { const user = await fetchMe(sid); if (!user) saveSid(''); return { user }; }
+  catch (e) { return { user: null, offline: true, error: e.message }; }
+});
+ipcMain.handle('acct:login', async (_e, { username, password }) => {
+  const r = await fetch(CARDS_SITE + '/auth/loginpw', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': 'ANISPEED' },
+    body: JSON.stringify({ username: String(username || '').trim(), password: String(password || '') }), signal: AbortSignal.timeout(20000)
+  }).catch(() => { throw new Error('تعذّر الاتصال بموقع البطاقات'); });
+  if (r.status === 429) throw new Error('محاولات كثيرة، جرّب بعد قليل');
+  if (r.status === 401) throw new Error('اسم المستخدم أو كلمة السر غير صحيحة');
+  if (!r.ok) throw new Error('خطأ من الموقع (' + r.status + ')');
+  const ck = (r.headers.getSetCookie ? r.headers.getSetCookie() : []).map((c) => /(?:^|[\s;])sid=([^;]+)/.exec(c)).find(Boolean);
+  if (!ck) throw new Error('لم يُرجع الموقع جلسة');
+  saveSid(ck[1]);
+  const user = await fetchMe(ck[1]);
+  if (!user) { saveSid(''); throw new Error('فشل تسجيل الدخول'); }
+  return { user };
+});
+ipcMain.handle('acct:logout', async () => {
+  const sid = readSid(); saveSid('');
+  if (sid) fetch(CARDS_SITE + '/auth/logout', { headers: { Cookie: 'sid=' + sid }, redirect: 'manual' }).catch(() => {});
+  return true;
+});
+ipcMain.handle('acct:site', () => CARDS_SITE);
+// مزامنة المفضلة وسجل المشاهدة مع حساب الموقع
+ipcMain.handle('sync:get', async () => {
+  const sid = readSid(); if (!sid) return null;
+  const r = await fetch(CARDS_SITE + '/api/wa/sync', { headers: { Cookie: 'sid=' + sid }, signal: AbortSignal.timeout(20000) });
+  if (r.status === 401) { saveSid(''); return null; }
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+});
+ipcMain.handle('sync:put', async (_e, body) => {
+  const sid = readSid(); if (!sid) return null;
+  const r = await fetch(CARDS_SITE + '/api/wa/sync', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: 'sid=' + sid }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+  if (r.status === 401) { saveSid(''); return null; }
+  if (r.status !== 409 && !r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+});
+
+// أزرار النافذة (بدون شريط العنوان الأصلي)
+const winOf = (e) => BrowserWindow.fromWebContents(e.sender);
+ipcMain.handle('win:min', (e) => winOf(e).minimize());
+ipcMain.handle('win:close', (e) => winOf(e).close());
+ipcMain.handle('win:max', (e) => { const w = winOf(e), was = w.isMaximized(); was ? w.unmaximize() : w.maximize(); return !was; });
+// مشاهدة مشتركة: اسم الجهاز + ملء الشاشة للنافذة كاملة
+ipcMain.handle('wp:name', () => os.hostname());
+ipcMain.handle('wp:fs', (e, on) => { const w = winOf(e); if (!w) return false; if (on) { w.show(); w.focus(); } w.setFullScreen(!!on); return true; });
+ipcMain.handle('open:external', (_e, url) => {
+  if (/^(https?|magnet):/i.test(url)) return shell.openExternal(url);
+});
+
+// ===== التحديثات: يقرا آخر Release من GitHub =====
+// حط هنا اسم الريبو بصيغة  username/repo  (أو متغير البيئة UPDATE_REPO). إذا خليتو فارغ زر التحديث ما يظهرش أبداً.
+const UPDATE_REPO = process.env.UPDATE_REPO || '';
+ipcMain.handle('app:version', () => app.getVersion());
+// ===== التحديث من Google Drive =====
+// UPDATE_VERSION_LINK: رابط ملف الإصدار فـ Drive (مشاركة «أي شخص معه الرابط») — يقبل رابط كامل أو ID فقط.
+//   الملف يقدر يكون نص عادي فيه الرقم بس (مثلاً 1.2.0) أو JSON: { "version": "1.2.0", "url": "رابط_التحميل" }
+// UPDATE_DOWNLOAD_LINK: رابط ملف التثبيت (exe) فـ Drive. تبدّل غير الرقم فـ ملف الإصدار، والتحميل يبقى هو هو.
+const UPDATE_VERSION_LINK = process.env.UPDATE_VERSION_LINK || '';
+const UPDATE_DOWNLOAD_LINK = process.env.UPDATE_DOWNLOAD_LINK || '';
+const driveId = (v) => { v = String(v || '').trim(); const m = v.match(/\/d\/([\w-]{10,})/) || v.match(/[?&]id=([\w-]{10,})/) || v.match(/^([\w-]{20,})$/); return m ? m[1] : ''; };
+const driveDl = (v) => { const id = driveId(v); return id ? 'https://drive.google.com/uc?export=download&confirm=t&id=' + encodeURIComponent(id) : (/^https?:/i.test(v) ? v : ''); };
+// مجلد Drive (عام): التطبيق يقرا محتواه بنفسو — تحط فيه ملف version.txt (الرقم فقط) وملف الـ exe، وتبدل غير الرقم.
+// ⚠️ حط هنا رابط مجلد Drive ديال التحديثات (نفس نظام WayAnime). بلا رابط = ما كاين تحديث تلقائي.
+const DEFAULT_UPDATE_FOLDER = '';
+const UPDATE_FOLDER_LINK = process.env.UPDATE_FOLDER_LINK || DEFAULT_UPDATE_FOLDER;
+const folderId = (v) => { const m = String(v || '').match(/folders\/([\w-]{10,})/); return m ? m[1] : ''; };
+const unesc = (t) => String(t || '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/<[^>]+>/g, '').trim();
+async function folderFiles(fid) {
+  const r = await fetch('https://drive.google.com/embeddedfolderview?id=' + fid + '&t=' + Date.now(), { headers: { 'User-Agent': UA, 'Accept-Language': 'en' }, signal: AbortSignal.timeout(15000) });
+  if (!r.ok) return [];
+  const html = await r.text(), out = [], seen = new Set();
+  const re = /(?:id="entry-|\/file\/d\/)([\w-]{20,})/g; let m;
+  while ((m = re.exec(html))) {
+    if (seen.has(m[1])) continue; seen.add(m[1]);
+    const chunk = html.slice(m.index, m.index + 1500);
+    const t = chunk.match(/flip-entry-title[^>]*>([^<]+)</) || chunk.match(/title="([^"]+)"/);
+    if (t) out.push({ id: m[1], name: unesc(t[1]) });
+  }
+  return out;
+}
+async function driveFolderUpdate() {
+  const fid = folderId(UPDATE_FOLDER_LINK); if (!fid) return null;
+  try {
+    const files = await folderFiles(fid);
+    // الإصدار كيتقرا من سمية الـ exe (مثلاً SUNanime-Setup-1.1.0.exe). إذا كاين أكثر من exe ناخدو الأكبر.
+    const num = (n) => { const m = String(n).match(/\d+(?:\.\d+){1,3}/); return m ? m[0] : ''; };
+    const cmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 4; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; };
+    const exes = files.filter((f) => /\.exe$/i.test(f.name) && num(f.name)).sort((p, q) => cmp(num(q.name), num(p.name)));
+    const exe = exes[0] || files.find((f) => /\.exe$/i.test(f.name));
+    let tag = exe ? num(exe.name) : '', notes = '';
+    if (!tag) {   // احتياط: version.txt
+      const vf = files.find((f) => /^version.*\.(txt|json)$/i.test(f.name)) || files.find((f) => /\.(txt|json)$/i.test(f.name));
+      if (vf) {
+        const r = await fetch('https://drive.google.com/uc?export=download&id=' + vf.id + '&t=' + Date.now(), { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(15000) });
+        if (r.ok) {
+          const txt = (await r.text()).replace(/^\uFEFF/, '').trim();
+          if (txt.startsWith('{')) { try { const j = JSON.parse(txt); tag = String(j.version || j.tag || ''); notes = j.notes || ''; } catch {} }
+          else tag = num(txt);
+        }
+      }
+    }
+    if (!tag) return null;
+    const dl = exe ? 'https://drive.google.com/uc?export=download&confirm=t&id=' + exe.id : UPDATE_FOLDER_LINK;
+    return { tag, name: notes, url: dl, download: dl };
+  } catch { return null; }
+}
+async function driveUpdate() {
+  const f = await driveFolderUpdate(); if (f) return f;
+  const id = driveId(UPDATE_VERSION_LINK); if (!id) return null;
+  try {
+    const r = await fetch('https://drive.google.com/uc?export=download&id=' + id + '&t=' + Date.now(), { headers: { 'User-Agent': 'ANISPEED' }, signal: AbortSignal.timeout(15000) });
+    if (!r.ok) return null;
+    const txt = (await r.text()).replace(/^\uFEFF/, '').trim();
+    let tag = '', dl = '', notes = '';
+    if (txt.startsWith('{')) { const j = JSON.parse(txt); tag = String(j.version || j.tag || ''); dl = driveDl(j.url || j.file || ''); notes = j.notes || ''; }
+    else { const m = txt.match(/\d+(?:\.\d+){1,3}/); tag = m ? m[0] : ''; }
+    if (!tag) return null;
+    dl = dl || driveDl(UPDATE_DOWNLOAD_LINK);
+    return { tag, name: notes, url: dl, download: dl };
+  } catch { return null; }
+}
+// ===== إعلان الصفحة الرئيسية: ملف announce.txt فـ نفس مجلد Drive =====
+// تبدل المحتوى فـ Drive والتطبيق يقراه كل مرة يفتح الرئيسية (وكل 10 دقايق).
+ipcMain.handle('announce:get', async () => {
+  try {
+    const fid = folderId(UPDATE_FOLDER_LINK); if (!fid) return '';
+    const files = await folderFiles(fid);
+    const f = files.find((x) => /^an+ou?n?ce(ment)?s?(\.txt)?$/i.test(String(x.name).trim()));
+    if (!f) return '';
+    const r = await fetch('https://drive.google.com/uc?export=download&confirm=t&id=' + encodeURIComponent(f.id) + '&t=' + Date.now(), { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(15000) });
+    if (!r.ok) return '';
+    return (await r.text()).replace(/^\uFEFF/, '').trim().slice(0, 1200);
+  } catch { return ''; }
+});
+ipcMain.handle('update:check', async () => {
+  const d = await driveUpdate(); if (d) return d;
+  if (!/^[\w.-]+\/[\w.-]+$/.test(UPDATE_REPO)) return null;
+  try {
+    const r = await fetch('https://api.github.com/repos/' + UPDATE_REPO + '/releases/latest', { headers: { 'User-Agent': 'ANISPEED', Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15000) });
+    if (!r.ok) return null;
+    const j = await r.json();
+    const exe = (j.assets || []).find((x) => /\.exe$/i.test(x.name));
+    return { tag: String(j.tag_name || ''), name: j.name || '', url: j.html_url, download: exe ? exe.browser_download_url : '' };
+  } catch { return null; }
+});
+
+// ===== تثبيت التحديث داخل التطبيق: تحميل الـ exe من Drive ثم تشغيلو وإغلاق التطبيق =====
+let updating = false;
+ipcMain.handle('update:install', async (e, url) => {
+  if (updating) return { ok: false, error: 'busy' };
+  if (process.platform !== 'win32') return { ok: false, error: 'win-only' };
+  const fsx = require('fs'), dest = path.join(os.tmpdir(), 'SUNanime-Update.exe');
+  const send = (p) => { try { e.sender.send('update:progress', p); } catch {} };
+  updating = true;
+  try {
+    let u = String(url || '');
+    const m = u.match(/[?&]id=([\w-]{10,})/) || u.match(/\/d\/([\w-]{10,})/);
+    if (m) u = 'https://drive.usercontent.google.com/download?id=' + m[1] + '&export=download&confirm=t';
+    if (!/^https:\/\//i.test(u)) throw new Error('رابط التحميل غير صالح');
+    let res = await fetch(u, { headers: { 'User-Agent': UA }, redirect: 'follow' });
+    if (/text\/html/i.test(res.headers.get('content-type') || '')) {   // صفحة تأكيد ديال Drive (ملف كبير): نعمرو الفورم ونعاودو
+      const html = await res.text();
+      const act = (html.match(/<form[^>]*action="([^"]+)"/) || [])[1];
+      if (!act) throw new Error('لم يسمح Drive بالتحميل — تأكد أن الملف مشارك «أي شخص معه الرابط»');
+      const q = new URLSearchParams();
+      for (const h of html.matchAll(/<input[^>]*type="hidden"[^>]*>/g)) { const n = (h[0].match(/name="([^"]+)"/) || [])[1], v = (h[0].match(/value="([^"]*)"/) || [])[1]; if (n) q.set(n, v || ''); }
+      res = await fetch(act.replace(/&amp;/g, '&') + (act.includes('?') ? '&' : '?') + q.toString(), { headers: { 'User-Agent': UA }, redirect: 'follow' });
+    }
+    if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+    if (/text\/html/i.test(res.headers.get('content-type') || '')) throw new Error('Drive رجّع صفحة بدل الملف');
+    const total = Number(res.headers.get('content-length')) || 0;
+    const out = fsx.createWriteStream(dest); let got = 0, last = 0;
+    for await (const chunk of res.body) {
+      if (!out.write(chunk)) await new Promise((r) => out.once('drain', r));
+      got += chunk.length;
+      if (Date.now() - last > 250) { last = Date.now(); send({ got, total }); }
+    }
+    await new Promise((r) => out.end(r));
+    if (got < 5 * 1024 * 1024) throw new Error('الملف المحمّل صغير جداً (ليس exe صحيحاً)');
+    // تحقق: واش الـ exe المحمّل إصدارو فعلاً أكبر من الحالي (وإلا التطبيق يرجع بنفس الإصدار)
+    const exeVer = await new Promise((r) => require('child_process').execFile('powershell', ['-NoProfile', '-Command', `(Get-Item -LiteralPath '${dest.replace(/'/g, "''")}').VersionInfo.ProductVersion`], { timeout: 8000, windowsHide: true }, (er, out) => r(er ? '' : String(out).trim())));
+    const vm = exeVer.match(/\d+(?:\.\d+){1,3}/);
+    const nv = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 4; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+    if (vm && !nv(vm[0], app.getVersion())) throw new Error('إصدار ملف الـ exe في Drive هو ' + vm[0] + ' (الحالي ' + app.getVersion() + '). غيّر version في package.json إلى رقم أكبر، ثم أعد البناء وارفع الـ exe الجديد.');
+    send({ got, total: got, done: true });
+    // سكريبت صغير: كيتسنى التطبيق يتسد، يشغّل التثبيت الصامت، ثم يرجع يفتح التطبيق (سجل فـ %TEMP%\\sunanime-update.log)
+    const bat = path.join(os.tmpdir(), 'sunanime-update.cmd'), log = path.join(os.tmpdir(), 'sunanime-update.log');
+    fsx.writeFileSync(bat, ['@echo off', 'ping 127.0.0.1 -n 4 >nul', `echo start %date% %time% > "${log}"`, `"${dest}" /S --updated >> "${log}" 2>&1`, `echo exit=%errorlevel% >> "${log}"`, 'ping 127.0.0.1 -n 3 >nul', `start "" "${process.execPath}"`].join('\r\n') + '\r\n');
+    spawn('cmd.exe', ['/c', bat], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    setTimeout(() => { quitting = true; stopTorrent(); stopTranscode(); app.exit(0); }, 600);
+    return { ok: true };
+  } catch (err) {
+    updating = false;
+    return { ok: false, error: String((err && err.message) || err) };
+  }
+});
+
 ipcMain.handle('addon:text', async (_e, url) => {
   if (!/^https?:\/\//i.test(url)) throw new Error('رابط غير صالح');
-  const res = await fetch(url, { headers: { 'User-Agent': 'WayAnime' } });
+  const res = await fetch(url, { headers: { 'User-Agent': 'ANISPEED' } });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   return res.text();
 });
@@ -111,42 +386,162 @@ ipcMain.handle('anilist:desc', async (_e, names) => {
   return null;
 });
 
-// AniList: جدول الحلقات القادمة (7 أيام) — الأنمي اللي غادي يخرج
-ipcMain.handle('anilist:schedule', async (_e, days) => {
-  const from = Math.floor(Date.now() / 1000), to = from + Math.min(Math.max(Number(days) || 7, 1), 14) * 86400;
-  const query = 'query($from:Int,$to:Int,$page:Int){Page(page:$page,perPage:50){pageInfo{hasNextPage} airingSchedules(airingAt_greater:$from,airingAt_lesser:$to,sort:TIME){airingAt episode media{id format countryOfOrigin isAdult title{romaji english native} coverImage{large medium}}}}}';
-  const out = [];
-  for (let page = 1; page <= 6; page++) {
-    const r = await fetch('https://graphql.anilist.co', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ query, variables: { from, to, page } }), signal: AbortSignal.timeout(12000)
-    });
-    if (r.status === 429) { await new Promise((ok) => setTimeout(ok, 1500)); page--; continue; }
-    if (!r.ok) throw new Error('AniList HTTP ' + r.status);
-    const j = await r.json();
-    const P = j.data && j.data.Page; if (!P) break;
-    for (const s of P.airingSchedules || []) {
-      const md = s.media; if (!md || md.isAdult || md.countryOfOrigin !== 'JP' || !/^(TV|TV_SHORT|ONA|OVA|MOVIE|SPECIAL)$/.test(md.format || '')) continue;
-      out.push({ at: s.airingAt, ep: s.episode, id: md.id, format: md.format, title: md.title.english || md.title.romaji || md.title.native || '', romaji: md.title.romaji || '', img: (md.coverImage && (md.coverImage.large || md.coverImage.medium)) || '' });
-    }
-    if (!P.pageInfo || !P.pageInfo.hasNextPage) break;
+// AniList: الأجزاء (سابق/لاحق/قصص جانبية) + الأنميات المشابهة (توصيات)
+const REL_AR = { PREQUEL: 'الجزء السابق', SEQUEL: 'الجزء التالي', PARENT: 'القصة الأصلية', SIDE_STORY: 'قصة جانبية', SPIN_OFF: 'سبين أوف', ALTERNATIVE: 'نسخة بديلة', SUMMARY: 'ملخص', ADAPTATION: 'اقتباس' };
+const relCache = new Map();
+ipcMain.handle('anilist:related', async (_e, names) => {
+  const nz = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9؀-ۿ]+/g, '');
+  const list = [...new Set((names || []).map((n) => String(n || '').trim()).filter(Boolean))].slice(0, 3);
+  const key = list.join('|'); if (!key) return [];
+  if (relCache.has(key)) return relCache.get(key);
+  const T = 'title{romaji english native} coverImage{large} format';
+  const query = 'query($s:String){Page(perPage:6){media(search:$s,type:ANIME,sort:SEARCH_MATCH){id title{romaji english native} synonyms relations{edges{relationType node{id type ' + T + '}}} recommendations(sort:RATING_DESC,perPage:14){nodes{mediaRecommendation{id ' + T + '}}}}}}';
+  const want = list.map(nz).filter(Boolean);
+  const same = (a, b) => a && b && (a === b || (Math.min(a.length, b.length) >= 6 && (a.includes(b) || b.includes(a))));
+  for (const n of list) {
+    let j;
+    try {
+      const r = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query, variables: { s: n.slice(0, 200) } }), signal: AbortSignal.timeout(10000) });
+      if (!r.ok) continue; j = await r.json();
+    } catch { continue; }
+    const media = (j.data && j.data.Page && j.data.Page.media) || [];
+    const a = media.find((x) => [x.title && x.title.romaji, x.title && x.title.english, x.title && x.title.native, ...(x.synonyms || [])].map(nz).some((t) => want.some((w) => same(t, w))));
+    if (!a) continue;
+    const out = [], seen = new Set([a.id]);
+    const push = (node, kind, rel) => {
+      if (!node || seen.has(node.id)) return; seen.add(node.id);
+      const t = node.title || {};
+      out.push({ id: node.id, kind, rel, title: t.english || t.romaji || t.native || '', alt: [t.romaji, t.english, t.native].filter(Boolean), cover: (node.coverImage && node.coverImage.large) || '', format: node.format || '' });
+    };
+    const order = ['PREQUEL', 'SEQUEL', 'PARENT', 'SIDE_STORY', 'SPIN_OFF', 'ALTERNATIVE', 'SUMMARY'];
+    ((a.relations && a.relations.edges) || []).filter((e) => e.node && e.node.type === 'ANIME' && REL_AR[e.relationType] && e.relationType !== 'ADAPTATION')
+      .sort((x, y) => order.indexOf(x.relationType) - order.indexOf(y.relationType)).forEach((e) => push(e.node, 'part', REL_AR[e.relationType]));
+    ((a.recommendations && a.recommendations.nodes) || []).forEach((n) => push(n.mediaRecommendation, 'sim', 'مشابه'));
+    relCache.set(key, out); if (relCache.size > 80) relCache.delete(relCache.keys().next().value);
+    return out;
   }
-  return out;
+  return [];
 });
 
 // AniList: شخصيات الأنمي (بالـ id اللي لقيناه فـ anilist:info)
+// بوستر بديل بالاسم: AniList ← Kitsu ← Jikan (MAL)
+async function coverFor(name) {
+  name = String(name || '').trim().slice(0, 200); if (!name) return '';
+  const J = async (u, o) => { const r = await fetch(u, { ...(o || {}), signal: AbortSignal.timeout(8000) }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); };
+  try {
+    const q = 'query($s:String){Page(perPage:1){media(search:$s,type:ANIME,sort:SEARCH_MATCH){coverImage{extraLarge large}}}}';
+    const j = await J('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query: q, variables: { s: name } }) });
+    const c = j && j.data && j.data.Page.media[0] && j.data.Page.media[0].coverImage; if (c && (c.extraLarge || c.large)) return c.extraLarge || c.large;
+  } catch {}
+  try {
+    const j = await J('https://kitsu.io/api/edge/anime?page%5Blimit%5D=1&filter%5Btext%5D=' + encodeURIComponent(name), { headers: { Accept: 'application/vnd.api+json' } });
+    const im = j && j.data && j.data[0] && j.data[0].attributes.posterImage; if (im && (im.large || im.original)) return im.large || im.original;
+  } catch {}
+  try {
+    const j = await J('https://api.jikan.moe/v4/anime?limit=1&q=' + encodeURIComponent(name));
+    const im = j && j.data && j.data[0] && j.data[0].images && j.data[0].images.jpg; if (im && (im.large_image_url || im.image_url)) return im.large_image_url || im.image_url;
+  } catch {}
+  return '';
+}
+ipcMain.handle('anilist:cover', (_e, name) => coverFor(name));
 ipcMain.handle('anilist:chars', async (_e, id) => {
-  const query = 'query($id:Int){Media(id:$id,type:ANIME){characters(sort:[ROLE,FAVOURITES_DESC],perPage:12){edges{role node{id name{full native} image{large medium}}}}}}';
+  const query = 'query($id:Int){Media(id:$id,type:ANIME){characters(sort:[ROLE,FAVOURITES_DESC],perPage:4){edges{role node{id name{full native} image{large medium} description(asHtml:false) gender age dateOfBirth{month day} bloodType favourites}}}}}';
   const r = await fetch('https://graphql.anilist.co', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ query, variables: { id: Number(id) } }),
-    signal: AbortSignal.timeout(8000)
+    signal: AbortSignal.timeout(9000)
   });
   if (!r.ok) throw new Error('AniList HTTP ' + r.status);
   const j = await r.json();
   const edges = (j.data && j.data.Media && j.data.Media.characters && j.data.Media.characters.edges) || [];
-  return edges.map((e) => ({ id: e.node.id, name: e.node.name.full || e.node.name.native || '', role: e.role, img: (e.node.image && (e.node.image.large || e.node.image.medium)) || '' })).filter((c) => c.name && c.img);
+  const clean = (t) => String(t || '').replace(/~!.*?!~/gs, '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/__([^_]+)__/g, '$1').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\n{2,}/g, '\n').trim();
+  return edges.map((e) => {
+    const n = e.node, d = n.dateOfBirth || {};
+    let desc = clean(n.description);
+    if (desc.length > 600) desc = desc.slice(0, 600).replace(/\s+\S*$/, '') + '…';
+    return { id: n.id, name: n.name.full || n.name.native || '', native: n.name.native || '', role: e.role, img: (n.image && (n.image.large || n.image.medium)) || '', desc, gender: n.gender || '', age: n.age || '', bday: d.month && d.day ? d.day + '/' + d.month : '', blood: n.bloodType || '', fav: n.favourites || 0 };
+  }).filter((c) => c.name && c.img);
+});
+
+// ===== ممثلو المسلسل/الفيلم + سيرة الممثل وأعماله (Wikidata + ويكيبيديا — بدون مفتاح API) =====
+const wdGet = async (url, ms = 12000) => {
+  const r = await fetch(url, { headers: { 'User-Agent': 'SUNanime/1.0 (desktop app)', Accept: 'application/json' }, signal: AbortSignal.timeout(ms) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+};
+const WDAPI = 'https://www.wikidata.org/w/api.php';
+const wdEntities = async (ids, props, langs = 'ar|en|tr') => {
+  const out = {};
+  for (let i = 0; i < ids.length; i += 40) {
+    const j = await wdGet(WDAPI + '?action=wbgetentities&format=json&origin=*&ids=' + ids.slice(i, i + 40).join('|') + '&props=' + props + '&languages=' + langs);
+    Object.assign(out, j.entities || {});
+  }
+  return out;
+};
+const wdClaimIds = (e, p) => ((e && e.claims && e.claims[p]) || []).map((c) => c.mainsnak && c.mainsnak.datavalue && c.mainsnak.datavalue.value && c.mainsnak.datavalue.value.id).filter(Boolean);
+const wdLabel = (e) => { const l = (e && e.labels) || {}; return (l.ar || l.en || l.tr || {}).value || ''; };
+const wdImg = (e) => { const c = ((e && e.claims && e.claims.P18) || [])[0]; const f = c && c.mainsnak && c.mainsnak.datavalue && c.mainsnak.datavalue.value; return f ? 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(f) + '?width=420' : ''; };
+const normTitle = (s) => String(s || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().toLowerCase();
+const cleanTitle = (t) => String(t || '').replace(/\s*-\s*قصة عشق\s*$/, '').replace(/^\s*(المسلسل|مسلسل|الفيلم|فيلم)\s+(التركي|التركية)?\s*/, '').replace(/\s*(مترجم|مترجمة|مدبلج|مدبلجة|كامل|كاملة|اون لاين|أون لاين)\s*.*$/, '').trim();
+
+ipcMain.handle('cast:get', async (_e, title, isMovie) => {
+  const t = cleanTitle(title); if (!t) return [];
+  const ids = [];
+  const add = (id) => { if (/^Q\d+$/.test(id || '') && !ids.includes(id)) ids.push(id); };
+  await Promise.all([
+    ...['ar', 'tr', 'en'].map((lg) => wdGet(WDAPI + '?action=wbsearchentities&format=json&origin=*&type=item&limit=8&language=' + lg + '&uselang=' + lg + '&search=' + encodeURIComponent(t)).then((j) => (j.search || []).forEach((x) => add(x.id))).catch(() => {})),
+    wdGet('https://ar.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=6&prop=pageprops&ppprop=wikibase_item&gsrsearch=' + encodeURIComponent(t + (isMovie ? ' فيلم تركي' : ' مسلسل تركي')))
+      .then((j) => Object.values((j.query && j.query.pages) || {}).sort((a, b) => a.index - b.index).forEach((pg) => add(pg.pageprops && pg.pageprops.wikibase_item))).catch(() => {})
+  ]);
+  if (!ids.length) return [];
+  const ents = await wdEntities(ids.slice(0, 30), 'claims|labels', 'ar|en|tr');
+  const nt = normTitle(t);
+  const ok = ids.map((id) => ents[id]).filter((e) => e && wdClaimIds(e, 'P161').length);
+  const isTurk = (e) => wdClaimIds(e, 'P495').includes('Q43') || wdClaimIds(e, 'P364').includes('Q256');
+  const sameName = (e) => Object.values(e.labels || {}).some((l) => normTitle(l.value) === nt);
+  const pick = ok.find((e) => isTurk(e) && sameName(e)) || ok.find((e) => isTurk(e)) || ok.find((e) => sameName(e));
+  if (!pick) return [];
+  const castIds = [...new Set(wdClaimIds(pick, 'P161'))].slice(0, 14);
+  const pe = await wdEntities(castIds, 'labels|descriptions|claims', 'ar|en|tr');
+  const list = castIds.map((id) => {
+    const e = pe[id]; if (!e) return null;
+    const d = e.descriptions || {};
+    return { id, name: wdLabel(e), img: wdImg(e), desc: (d.ar || d.en || d.tr || {}).value || '' };
+  }).filter((a) => a && a.name && !/^Q\d+$/.test(a.name));
+  return [...list.filter((a) => a.img), ...list.filter((a) => !a.img)].slice(0, 10);
+});
+
+ipcMain.handle('cast:person', async (_e, id) => {
+  if (!/^Q\d+$/.test(String(id))) throw new Error('معرّف غير صالح');
+  const e = (await wdEntities([id], 'labels|descriptions|claims|sitelinks', 'ar|en|tr'))[id] || {};
+  const info = { name: wdLabel(e), img: wdImg(e), born: '', place: '', bio: '', films: [] };
+  const bt = (((e.claims || {}).P569 || [])[0] || {}).mainsnak;
+  const bv = bt && bt.datavalue && bt.datavalue.value;
+  if (bv && bv.time) { const m = /^[+-](\d{4})-(\d\d)-(\d\d)/.exec(bv.time); if (m) info.born = bv.precision >= 11 ? `${+m[3]}/${+m[2]}/${m[1]}` : m[1]; }
+  const pl = wdClaimIds(e, 'P19')[0];
+  const sl = e.sitelinks || {};
+  const bioP = (async () => {
+    for (const lg of ['ar', 'en', 'tr']) {
+      const st = sl[lg + 'wiki'] && sl[lg + 'wiki'].title; if (!st) continue;
+      try {
+        const j = await wdGet('https://' + lg + '.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(st.replace(/ /g, '_')));
+        let x = String(j.extract || '').trim();
+        if (x.length > 900) x = x.slice(0, 900).replace(/\s+\S*$/, '') + '…';
+        if (x) return x;
+      } catch {}
+    }
+    return '';
+  })();
+  const placeP = pl ? wdEntities([pl], 'labels', 'ar|en|tr').then((r) => wdLabel(r[pl])).catch(() => '') : Promise.resolve('');
+  const q = `SELECT ?w ?wLabel (MIN(?dd) AS ?date) WHERE { ?w wdt:P161 wd:${id}. OPTIONAL{?w wdt:P577 ?a.} OPTIONAL{?w wdt:P580 ?b.} BIND(COALESCE(?a,?b) AS ?dd) SERVICE wikibase:label { bd:serviceParam wikibase:language "ar,tr,en". } } GROUP BY ?w ?wLabel ORDER BY DESC(?date) LIMIT 40`;
+  const filmsP = wdGet('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), 20000).then((j) => {
+    const seen = new Set();
+    return ((j.results && j.results.bindings) || []).map((b) => ({ title: (b.wLabel && b.wLabel.value) || '', year: b.date && b.date.value ? b.date.value.slice(0, 4) : '' }))
+      .filter((f) => f.title && !/^Q\d+$/.test(f.title) && !seen.has(f.title) && seen.add(f.title));
+  }).catch(() => []);
+  [info.bio, info.place, info.films] = await Promise.all([bioP, placeP, filmsP]);
+  return info;
 });
 
 // تشغيل التورنت: نحمّل الملف ونعطي الواجهة رابطاً محلياً للفيديو
@@ -160,12 +555,12 @@ ipcMain.handle('torrent:start', (_e, { infoHash, fileIdx, sources = [] }) => new
   stopTorrent();
   client = client || new WebTorrent();
   const trackers = sources.filter((s) => String(s).startsWith('tracker:')).map((s) => '&tr=' + encodeURIComponent(s.slice(8))).join('');
-  const t = client.add(`magnet:?xt=urn:btih:${infoHash}${trackers}`, { path: path.join(os.tmpdir(), 'wayanime') });
+  const t = client.add(`magnet:?xt=urn:btih:${infoHash}${trackers}`, { path: path.join(os.tmpdir(), 'sunanime') });
   const timer = setTimeout(() => { t.destroy(); reject(new Error('انتهت مهلة الاتصال بالتورنت')); }, 60000);
   t.on('error', (e) => { clearTimeout(timer); reject(e); });
   t.on('ready', () => {
     clearTimeout(timer);
-    const vids = t.files.filter((f) => /\.(mp4|mkv|webm|m4v|avi|mov|flv|wmv|ts|m2ts|mpg|mpeg|ogv|3gp|divx)$/i.test(f.name)).sort((a, b) => b.length - a.length);
+    const vids = t.files.filter((f) => /\.(mp4|mkv|webm|m4v)$/i.test(f.name)).sort((a, b) => b.length - a.length);
     const file = (fileIdx != null && t.files[fileIdx]) || vids[0];
     if (!file) return reject(new Error('لا يوجد ملف فيديو في هذا التورنت'));
     t.files.forEach((f) => f !== file && f.deselect());
@@ -174,197 +569,29 @@ ipcMain.handle('torrent:start', (_e, { infoHash, fileIdx, sources = [] }) => new
   });
 }));
 
-// ===== محرك الميديا الشامل: فحص الملف + تشغيل مباشر أو تحويل ذكي (ffmpeg) + ترجمات داخلية + ملفات محلية =====
-const fsx = require('fs');
+// تحويل أي فيديو إلى mp4 (H.264 + AAC) عبر ffmpeg ليشتغل في المشغّل
 const ffmpegBin = () => require('ffmpeg-static').replace('app.asar', 'app.asar.unpacked');
-const MEDIA_EXT = 'mp4,mkv,webm,avi,mov,flv,wmv,asf,ts,m2ts,mts,mpg,mpeg,m4v,3gp,3g2,ogv,ogm,divx,rm,rmvb,vob,f4v,mxf,mp3,flac,wav,ogg,oga,opus,aac,m4a,wma,ac3,mka'.split(',');
-const MIME = { mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mkv: 'video/x-matroska', mov: 'video/quicktime', ogv: 'video/ogg', mp3: 'audio/mpeg', flac: 'audio/flac', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', aac: 'audio/aac', m4a: 'audio/mp4' };
-
-function ffRun(args, { timeout = 25000 } = {}) {
-  return new Promise((resolve) => {
-    let p;
-    try { p = spawn(ffmpegBin(), args, { windowsHide: true }); } catch (e) { return resolve({ code: -1, out: Buffer.alloc(0), err: String(e.message || e) }); }
-    const out = [], err = [];
-    p.stdout.on('data', (d) => out.push(d)); p.stderr.on('data', (d) => err.push(d));
-    const t = setTimeout(() => { try { p.kill('SIGKILL'); } catch {} }, timeout);
-    p.on('close', (code) => { clearTimeout(t); resolve({ code, out: Buffer.concat(out), err: Buffer.concat(err).toString('utf8') }); });
-    p.on('error', (e) => { clearTimeout(t); resolve({ code: -1, out: Buffer.alloc(0), err: String(e.message || e) }); });
-  });
-}
-
-// قراءة مخرجات `ffmpeg -i` (ما كاين ffprobe فـ ffmpeg-static)
-const TEXT_SUBS = new Set(['subrip', 'srt', 'ass', 'ssa', 'webvtt', 'mov_text', 'text', 'subviewer', 'subviewer1', 'microdvd', 'sami', 'realtext', 'ttml', 'jacosub', 'mpl2', 'vplayer', 'stl', 'pjs']);
-function parseProbe(txt) {
-  const f = /Input #0, (.+?), from /.exec(txt);
-  if (!f) return null;
-  const d = /Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/.exec(txt);
-  const info = { format: f[1], duration: d ? (+d[1]) * 3600 + (+d[2]) * 60 + parseFloat(d[3]) : 0, video: [], audio: [], subs: [], defA: -1 };
-  let cur = null, vi = 0, ai = 0, si = 0;
-  for (const line of txt.split(/\r?\n/)) {
-    const m = /^\s*Stream #0:(\d+)(?:\[0x[0-9a-fA-F]+\])?(?:\(([^)]*)\))?: (Video|Audio|Subtitle): (.*)$/.exec(line);
-    if (m) {
-      const rest = m[4], codec = ((/^([\w-]+)/.exec(rest) || [])[1] || '').toLowerCase(), lang = m[2] && m[2] !== 'und' ? m[2] : '';
-      cur = null;
-      if (m[3] === 'Video') {
-        const idx = vi++;
-        if (!/attached pic/i.test(rest)) { cur = { idx, codec, ten: /yuv4\d\dp1[0-6]|p010|p210|gbrp1|High 10|Main 10|10le|10be/i.test(rest), lang: '' }; info.video.push(cur); }
-      } else if (m[3] === 'Audio') {
-        cur = { idx: ai++, codec, lang, def: /\(default\)/.test(rest), ch: ((/\b(mono|stereo|2\.1|5\.1(?:\(side\))?|7\.1|\d+ channels)\b/.exec(rest) || [])[1] || ''), title: '' };
-        info.audio.push(cur);
-      } else {
-        cur = { idx: si++, codec, lang, def: /\(default\)/.test(rest), text: TEXT_SUBS.has(codec), title: '' };
-        info.subs.push(cur);
-      }
-      continue;
-    }
-    const t = cur && /^\s+title\s*:\s*(.+)$/i.exec(line);
-    if (t && !cur.title) cur.title = t[1].trim();
-  }
-  info.defA = info.audio.findIndex((a) => a.def);
-  return info;
-}
-const probeCache = new Map();
-ipcMain.handle('media:probe', async (_e, url) => {
-  url = String(url || '');
-  if (!/^https?:\/\//i.test(url)) throw new Error('رابط غير صالح');
-  if (probeCache.has(url)) return probeCache.get(url);
-  const r = await ffRun(['-hide_banner', '-nostdin', '-analyzeduration', '6000000', '-probesize', '12000000', '-i', url], { timeout: 30000 });
-  const info = parseProbe(r.err);
-  if (!info) throw new Error('تعذّر قراءة الملف');
-  probeCache.set(url, info);
-  if (probeCache.size > 40) probeCache.delete(probeCache.keys().next().value);
-  return info;
-});
-
-// جلسات التحويل: كل جلسة = ffmpeg كيرسل mp4 مجزّأ (fragmented) للمشغّل. mode: copy (ننسخو الفيديو ونحوّلو الصوت فقط = سريع) / full (H.264 + AAC)
-const tcSess = new Map();
-let tcSrv = null, tcN = 0;
-function tcArgs(s) {
-  const a = ['-v', 'error', '-nostdin'];
-  if (s.start > 0) a.push('-ss', String(s.start));
-  a.push('-i', s.url, '-map', `0:v:${s.v}?`, '-map', `0:a:${s.a}?`, '-sn', '-dn');
-  if (s.mode === 'copy') a.push('-c:v', 'copy', ...(s.hevc ? ['-tag:v', 'hvc1'] : []));
-  else a.push('-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency', '-crf', '22', '-pix_fmt', 'yuv420p', '-vf', 'scale=-2:min(ih\\,1080)', '-threads', '0');
-  if (s.acopy) a.push('-c:a', 'copy'); else a.push('-c:a', 'aac', '-ac', '2', '-b:a', '192k');
-  a.push('-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-f', 'mp4', 'pipe:1');
-  return a;
-}
-function tcStartSrv() {
-  if (tcSrv) return tcSrv;
-  tcSrv = new Promise((resolve, reject) => {
-    const srv = http.createServer((req, res) => {
-      const m = /^\/t\/(\d+)/.exec(req.url || ''); const s = m && tcSess.get(m[1]);
-      if (!s) { res.writeHead(404); return res.end(); }
-      try { s.proc && s.proc.kill('SIGKILL'); } catch {}
-      res.writeHead(200, { 'Content-Type': 'video/mp4', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
-      const p = spawn(ffmpegBin(), tcArgs(s), { windowsHide: true });
-      s.proc = p;
-      p.stderr.on('data', () => {});
-      p.on('error', () => { try { res.end(); } catch {} });
-      p.stdout.pipe(res);
-      res.on('close', () => { try { p.kill('SIGKILL'); } catch {} });
-    });
-    srv.on('error', reject);
-    srv.listen(0, '127.0.0.1', () => resolve(srv));
-  });
-  return tcSrv;
-}
-function stopTranscode() { for (const s of tcSess.values()) { try { s.proc && s.proc.kill('SIGKILL'); } catch {} } tcSess.clear(); }
-async function mediaStart(o = {}) {
-  const url = String(o.url || '');
-  if (!/^https?:\/\//i.test(url)) throw new Error('رابط غير صالح');
+let tcServer = null;
+function stopTranscode() { try { tcServer && tcServer.close(); } catch {} tcServer = null; }
+const UA_TC = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+ipcMain.handle('transcode:start', (_e, url) => new Promise((resolve, reject) => {
+  if (!/^https?:\/\//i.test(url)) return reject(new Error('رابط غير صالح'));
   stopTranscode();
-  const id = String(++tcN);
-  tcSess.set(id, { url, start: Math.max(0, Number(o.start) || 0), mode: o.mode === 'copy' ? 'copy' : 'full', v: o.v | 0, a: o.a | 0, acopy: !!o.acopy, hevc: !!o.hevc });
-  const srv = await tcStartSrv();
-  return `http://127.0.0.1:${srv.address().port}/t/${id}`;
-}
-ipcMain.handle('media:start', async (_e, o) => ({ url: await mediaStart(o) }));
-ipcMain.handle('media:stop', () => { stopTranscode(); return true; });
-ipcMain.handle('transcode:start', (_e, url) => mediaStart({ url, mode: 'full' }));   // توافق مع الكود القديم
-
-// ترجمة داخل الملف (SRT/ASS/MOV_TEXT…) → WebVTT
-ipcMain.handle('media:subs', async (_e, { url, index }) => {
-  if (!/^https?:\/\//i.test(String(url || ''))) throw new Error('رابط غير صالح');
-  const r = await ffRun(['-v', 'error', '-nostdin', '-i', String(url), '-map', `0:s:${index | 0}`, '-f', 'webvtt', 'pipe:1'], { timeout: 180000 });
-  const t = r.out.toString('utf8');
-  if (!t.startsWith('WEBVTT')) throw new Error('تعذّر استخراج الترجمة');
-  return t;
-});
-
-// ملفات محلية: سيرفر محلي (127.0.0.1) كيدعم Range باش أي ملف فـ الجهاز يتشغل ويتقدّم/يرجع
-const localFiles = new Map();
-let localSrv = null, localN = 0;
-function localStart() {
-  if (localSrv) return localSrv;
-  localSrv = new Promise((resolve, reject) => {
-    const srv = http.createServer((req, res) => {
-      const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Range', 'Access-Control-Expose-Headers': 'Content-Range,Content-Length,Accept-Ranges' };
-      if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
-      const m = /^\/f\/(\d+)/.exec(req.url || ''); const fp = m && localFiles.get(m[1]);
-      let st; try { st = fp && fsx.statSync(fp); } catch {}
-      if (!st) { res.writeHead(404, cors); return res.end(); }
-      const ct = MIME[path.extname(fp).slice(1).toLowerCase()] || 'application/octet-stream';
-      let start = 0, end = st.size - 1, code = 200;
-      const rg = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
-      if (rg) {
-        if (rg[1] === '' && rg[2] !== '') { start = Math.max(0, st.size - parseInt(rg[2], 10)); }
-        else { start = parseInt(rg[1] || '0', 10); if (rg[2] !== '') end = Math.min(end, parseInt(rg[2], 10)); }
-        if (start > end || start >= st.size) { res.writeHead(416, { ...cors, 'Content-Range': `bytes */${st.size}` }); return res.end(); }
-        code = 206;
-      }
-      const h = { ...cors, 'Content-Type': ct, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1 };
-      if (code === 206) h['Content-Range'] = `bytes ${start}-${end}/${st.size}`;
-      res.writeHead(code, h);
-      if (req.method === 'HEAD') return res.end();
-      const rs = fsx.createReadStream(fp, { start, end });
-      rs.on('error', () => res.destroy());
-      res.on('close', () => rs.destroy());
-      rs.pipe(res);
-    });
-    srv.on('error', reject);
-    srv.listen(0, '127.0.0.1', () => resolve(srv));
+  tcServer = http.createServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'video/mp4', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
+    let ffRef = ''; try { ffRef = sdRef.get(baseDom(new URL(url).hostname)) || ''; } catch {}
+    const ffIn = ['-user_agent', UA_TC].concat(ffRef ? ['-headers', 'Referer: ' + ffRef + '\r\n'] : [], ['-i', url]);
+    const p = spawn(ffmpegBin(), ['-v', 'error'].concat(ffIn).concat([ '-map', '0:v:0', '-map', '0:a:0?',
+      '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency', '-pix_fmt', 'yuv420p', '-vf', 'scale=-2:min(ih\\,1080)',
+      '-c:a', 'aac', '-ac', '2', '-b:a', '160k',
+      '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-f', 'mp4', 'pipe:1']));
+    p.stderr.on('data', () => {});
+    p.stdout.pipe(res);
+    res.on('close', () => { try { p.kill('SIGKILL'); } catch {} });
   });
-  return localSrv;
-}
-async function serveLocal(fp) {
-  fp = String(fp || '');
-  const ext = path.extname(fp).slice(1).toLowerCase();
-  if (!fp || !MEDIA_EXT.includes(ext)) throw new Error('هاد النوع من الملفات ماشي فيديو/صوت');
-  if (!fsx.existsSync(fp)) throw new Error('الملف ما كايناش');
-  const id = String(++localN); localFiles.set(id, fp);
-  if (localFiles.size > 200) localFiles.delete(localFiles.keys().next().value);
-  const srv = await localStart();
-  return { url: `http://127.0.0.1:${srv.address().port}/f/${id}/${encodeURIComponent(path.basename(fp))}`, name: path.basename(fp, path.extname(fp)) };
-}
-ipcMain.handle('media:open', async (e) => {
-  const r = await dialog.showOpenDialog(winOf(e), { properties: ['openFile'], filters: [{ name: 'فيديو / صوت', extensions: MEDIA_EXT }, { name: 'كل الملفات', extensions: ['*'] }] });
-  return r.canceled || !r.filePaths[0] ? null : serveLocal(r.filePaths[0]);
-});
-ipcMain.handle('media:serve', (_e, fp) => serveLocal(fp));
-function decodeText(buf) {
-  if (buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF) buf = buf.subarray(3);
-  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { return new TextDecoder('windows-1256').decode(buf); }   // ترجمات عربية قديمة (Windows-1256)
-}
-// ملف ترجمة من الجهاز (srt / vtt / ass / ssa / sub / sbv) → نص WebVTT/SRT
-ipcMain.handle('media:subfile', async (e, given) => {
-  let fp = given && String(given);
-  if (!fp) {
-    const r = await dialog.showOpenDialog(winOf(e), { properties: ['openFile'], filters: [{ name: 'ترجمة', extensions: ['srt', 'vtt', 'ass', 'ssa', 'sub', 'sbv'] }] });
-    if (r.canceled || !r.filePaths[0]) return null;
-    fp = r.filePaths[0];
-  }
-  const ext = path.extname(fp).slice(1).toLowerCase();
-  const txt = decodeText(fsx.readFileSync(fp));
-  if (ext === 'srt' || ext === 'vtt') return txt;
-  const tmp = path.join(os.tmpdir(), 'wayanime-sub-' + Date.now() + '.' + ext);
-  fsx.writeFileSync(tmp, txt, 'utf8');
-  const o = await ffRun(['-v', 'error', '-nostdin', '-i', tmp, '-f', 'webvtt', 'pipe:1'], { timeout: 30000 });
-  try { fsx.unlinkSync(tmp); } catch {}
-  const t = o.out.toString('utf8');
-  if (!t.startsWith('WEBVTT')) throw new Error('صيغة ترجمة غير مدعومة');
-  return t;
-});
+  tcServer.on('error', reject);
+  tcServer.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${tcServer.address().port}/`));
+}));
 
 
 // ===== المصدر العربي (Animeify) — منقول من ani-cli-arabic =====
@@ -394,16 +621,23 @@ function arInit() {
   })();
   return AR.ready;
 }
-async function arPost(endpoint, payload) {
+async function arPost(endpoint, payload, retry = true) {
   await arInit();
-  const res = await fetch(AR.base.replace(/\/+$/, '') + '/' + endpoint.replace(/^\/+/, ''), {
-    method: 'POST',
-    body: new URLSearchParams({ ...payload, Token: payload.Token || AR.token }),
-    headers: { 'User-Agent': UA },
-    signal: AbortSignal.timeout(15000)
-  });
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  return res.json();
+  try {
+    const res = await fetch(AR.base.replace(/\/+$/, '') + '/' + endpoint.replace(/^\/+/, ''), {
+      method: 'POST',
+      body: new URLSearchParams({ ...payload, Token: payload.Token || AR.token }),
+      headers: { 'User-Agent': UA },
+      signal: AbortSignal.timeout(15000)
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return await res.json();
+  } catch (e) {
+    if (!retry) throw e;
+    AR.ready = null;                    // التوكن/العنوان يقدر تبدّل: نجيبو الجديد ونعاودو مرة وحدة
+    await new Promise((r) => setTimeout(r, 500));
+    return arPost(endpoint, payload, false);
+  }
 }
 function arMap(it) {
   const th = it.Thumbnail || it.CoverImage || '';
@@ -412,9 +646,9 @@ function arMap(it) {
     name: it.AR_Title || it.anime_name || it.EN_Title || it.Title || '—',
     nameEn: it.EN_Title || it.Title || '',
     poster: th && !/^http/i.test(th) ? AR.thumbs + th : th,
-    logo: it.Logo || it.TitleLogo || it.logo || '',
     genres: it.Genres || '', score: it.Score || '', synopsis: it.Story || it.Synopsis || '',
-    episodes: it.Episodes || '', status: it.Status || '', season: it.Season || '', type: it.Type || ''
+    episodes: it.Episodes || '', status: it.Status || '', season: it.Season || '', type: it.Type || '',
+    lastEp: String(it.LastEpisode || it.LatestEpisode || it.Last_Episode || it.EpisodeNumber || it.EpNumber || it.Episode || '').replace(/[^\d.]/g, '')
   };
 }
 async function arList({ latest, filterType = '', filterData = '', type = 'SERIES', from = 0, limit = 30 } = {}) {
@@ -432,7 +666,17 @@ async function arList({ latest, filterType = '', filterData = '', type = 'SERIES
   }
   return out.slice(0, limit);
 }
-ipcMain.handle('ar:list', (_e, opts) => arList(opts));
+// كاش قصير للوائح (5 دقايق) + نرجعو القديم إلا السيرفر طاح
+const arListCache = new Map();
+ipcMain.handle('ar:list', async (_e, opts) => {
+  const k = JSON.stringify(opts || {}), hit = arListCache.get(k);
+  if (hit && Date.now() - hit.t < 300e3) return hit.v;
+  try {
+    const v = await arList(opts);
+    if (v && v.length) { arListCache.set(k, { t: Date.now(), v }); if (arListCache.size > 60) arListCache.delete(arListCache.keys().next().value); }
+    return v;
+  } catch (e) { if (hit) return hit.v; throw e; }
+});
 ipcMain.handle('ar:search', async (_e, q) => {
   q = String(q || '').trim();
   if (!q) return [];
@@ -450,13 +694,20 @@ ipcMain.handle('ar:episodes', async (_e, id) => {
     .sort((a, b) => (parseFloat(a.num) || 0) - (parseFloat(b.num) || 0));
 });
 async function mediafireDirect(v) {
-  try {
-    const url = /^https?:/i.test(v) ? v : 'https://www.mediafire.com/file/' + v;
-    const r = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(8000) });
-    if (!r.ok) return null;
-    const m = (await r.text()).match(/https:\/\/download[^"'\s>]+/);
-    return m ? m[0].replace(/&amp;/g, '&') : null;
-  } catch { return null; }
+  const url = /^https?:/i.test(v) ? v : 'https://www.mediafire.com/file/' + v;
+  for (let k = 0; k < 2; k++) {
+    try {
+      const r = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9' }, signal: AbortSignal.timeout(10000), redirect: 'follow' });
+      if (!r.ok) continue;
+      const h = await r.text();
+      // الطريقة الجديدة: الرابط مخبّي بـ base64 فـ data-scrambled-url
+      const sc = h.match(/data-scrambled-url=["']([A-Za-z0-9+/=_-]{16,})["']/);
+      if (sc) { try { const d = Buffer.from(sc[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'); if (/^https?:\/\//i.test(d)) return d; } catch {} }
+      const m = h.match(/id=["']downloadButton["'][^>]*href=["'](https?:\/\/[^"']+)["']/) || h.match(/href=["'](https?:\/\/download[^"']+)["']/) || h.match(/https:\/\/download[^"'\s>]+/);
+      if (m) return (m[1] || m[0]).replace(/&amp;/g, '&');
+    } catch {}
+  }
+  return null;
 }
 ipcMain.handle('ar:streams', async (_e, ep) => {
   const defs = [['FRFhdQ', '1080p'], ['FRLink', '720p'], ['FRLowQ', '480p']];
@@ -466,380 +717,139 @@ ipcMain.handle('ar:streams', async (_e, ep) => {
 
 ipcMain.handle('ar:direct', (_e, url) => mediafireDirect(String(url || '')));
 // جلب صفحات HTML (للمواقع العربية مثل WitAnime) — التحليل يتم في الواجهة
+// الدومين ميّت (DNS/رفض الاتصال): ما كاينش فايدة نعاودو أو نفتحو نافذة مخفية
+const netDead = (e) => /ENOTFOUND|EAI_AGAIN|ECONNREFUSED/.test(String((e && e.cause && (e.cause.code || e.cause.message)) || (e && e.message) || ''));
+const cfBlocked = (st, t) => st === 403 || st === 503 || st === 429 || /Just a moment|cf-chl|challenge-platform|Attention Required|cf-browser-verification/i.test(String(t).slice(0, 8000));
+// صفحة محمية (Cloudflare) أو الـ fetch عادي ما خدمش: نفتحوها فـ نافذة مخفية (متصفح حقيقي) بجلسة دائمة باش الكوكيز ديال Cloudflare تبقى
+async function htmlViaWindow(url) {
+  const w = new BrowserWindow({ show: false, width: 1000, height: 700, webPreferences: { contextIsolation: true, sandbox: true, backgroundThrottling: false, partition: 'persist:webfetch' } });
+  try {
+    w.webContents.setUserAgent(UA);
+    w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    await Promise.race([w.loadURL(url, { httpReferrer: new URL(url).origin + '/' }), new Promise((_r, rj) => setTimeout(() => rj(new Error('timeout')), 25000))]).catch(() => {});
+    for (let i = 0; i < 20; i++) {
+      const t = await w.webContents.executeJavaScript('document.title').catch(() => '');
+      if (t && !/just a moment|attention required|لحظة|checking your browser/i.test(t)) break;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    return await w.webContents.executeJavaScript('document.documentElement.outerHTML');
+  } finally { try { w.destroy(); } catch {} }
+}
+// دومينات المصادر: ملف domains.json فـ مجلد بيانات التطبيق (تبدّلو بلا ما تعاود البناء) — { "wit": ["https://..."], "a4": ["https://..."] }
+ipcMain.handle('sources:domains', () => {
+  try { const j = JSON.parse(require('fs').readFileSync(path.join(app.getPath('userData'), 'domains.json'), 'utf8')); return j && typeof j === 'object' ? j : {}; } catch { return {}; }
+});
+ipcMain.handle('web:post', async (_e, url, form, referer) => {
+  if (!/^https:\/\//i.test(url)) throw new Error('رابط غير صالح');
+  const res = await fetch(url, { method: 'POST', body: new URLSearchParams(form || {}), redirect: 'follow', signal: AbortSignal.timeout(15000),
+    headers: { 'User-Agent': UA, 'Content-Type': 'application/x-www-form-urlencoded', 'Accept-Language': 'ar,en;q=0.8', 'Referer': referer || url } });
+  const t = await res.text();
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  if (cfBlocked(res.status, t)) throw new Error('الموقع حاجب الطلب');
+  return t;
+});
 ipcMain.handle('web:html', async (_e, url) => {
   if (!/^https:\/\//i.test(url)) throw new Error('رابط غير صالح');
-  const res = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8' }, signal: AbortSignal.timeout(15000) });
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  return res.text();
+  const hd = { 'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml,*/*;q=0.8', 'Accept-Language': 'ar,en;q=0.8', 'Referer': new URL(url).origin + '/' };
+  let lastErr = null;
+  for (let k = 0; k < 2; k++) {                       // محاولتين: إلا طاحت الأولى (شبكة/5xx) نعاودو
+    try {
+      const res = await fetch(url, { headers: hd, signal: AbortSignal.timeout(10000), redirect: 'follow' });
+      const t = await res.text();
+      if (res.ok && !cfBlocked(res.status, t) && t.length > 500) return t;
+      lastErr = new Error('HTTP ' + res.status);
+      if (cfBlocked(res.status, t)) break;            // محمي: ماشي ضروري نعاودو بنفس الطريقة
+      if (res.status === 404) throw lastErr;
+    } catch (e) { lastErr = e; if (/HTTP 404/.test(e.message) || netDead(e)) throw e; }
+    await new Promise((r) => setTimeout(r, 600));
+  }
+  const t = await htmlViaWindow(url).catch((e) => { throw lastErr || e; });   // خطة بديلة: متصفح مخفي
+  if (!t || cfBlocked(200, t) || t.length < 500) throw lastErr || new Error('الموقع حاجب الطلب');
+  return t;
 });
 
-// ===== المصدر المدبلج (Stardima) — منقول من ani-cli-arabic (providers/stardima*.py) =====
-const SD_FB = { app: '1:823307516616:android:d596b0be539ba5b59083fd', web: 'AIzaSyD7W_oU5CGLwrFhcFU_-p-pL1f8ayzatDE', project: 'jcartoon2026' };
-const SD_INFO = ['https://www.stardima.com/api/app/info', 'https://f5f-efgeg59852-zfz2d-mmltizwwcvb5567r2r63e-zd46.stardima.app/api/app/info'];
-const SD_DEFAULT = 'https://f5f-efgeg59852-zfz2d-mmltizwwcvb5567r2r63e-zd46.stardima.app';
-const SD_UA = 'jcartoonApp/1.0.8 (Android)';
-const SD = { key: '', base: '', at: 0, p: null, cat: null, list: null };
-function sdCatalog() {
-  if (!SD.cat) { try { SD.cat = JSON.parse(require('fs').readFileSync(path.join(__dirname, 'assets', 'stardima_anime.json'), 'utf8')).items || {}; } catch { SD.cat = {}; } }
-  return SD.cat;
-}
-async function sdAuth(force) {
-  if (!force && SD.key && SD.base && Date.now() - SD.at < 24 * 3600e3) return true;
-  if (SD.p) return SD.p;
-  SD.p = (async () => {
-    try {
-      const r = await fetch(`https://firebaseremoteconfig.googleapis.com/v1/projects/${SD_FB.project}/namespaces/firebase:fetch?key=${SD_FB.web}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ app_instance_id: require('crypto').randomUUID(), app_id: SD_FB.app, language_code: 'ar' }), signal: AbortSignal.timeout(12000)
-      });
-      if (!r.ok) return !!(SD.key && SD.base);
-      const j = await r.json(); const key = j.entries && (j.entries.API_KEY || j.entries.api_key);
-      if (!key) return !!(SD.key && SD.base);
-      let base = '';
-      for (const u of SD_INFO) {
-        try {
-          const ir = await fetch(u, { headers: { 'X-API-KEY': key, Accept: 'application/json', 'User-Agent': SD_UA }, signal: AbortSignal.timeout(12000) });
-          if (!ir.ok) continue;
-          const d = await ir.json(); const s = (d && d.data && (d.data.server_url || d.data.api_url)) || (d && d.server_url);
-          if (s) { base = String(s).replace(/\/+$/, ''); break; }
-        } catch {}
-      }
-      SD.key = key; SD.base = base || SD.base || SD_DEFAULT; SD.at = Date.now();
-      return true;
-    } catch (e) { console.log('[stardima auth]', e.message); return !!(SD.key && SD.base); }
-    finally { SD.p = null; }
-  })();
-  return SD.p;
-}
-async function sdGet(p, params) {
-  if (!(await sdAuth())) return null;
-  for (let a = 0; a < 3; a++) {
-    const url = (SD.base || SD_DEFAULT) + p + (params ? '?' + new URLSearchParams(params) : '');
-    let r;
-    try { r = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': SD_UA, 'X-Requested-With': 'XMLHttpRequest', 'X-API-KEY': SD.key }, signal: AbortSignal.timeout(20000) }); }
-    catch { await new Promise((ok) => setTimeout(ok, 400 * (a + 1))); continue; }
-    if (r.ok) { try { return await r.json(); } catch { return null; } }
-    if (r.status === 401 && a === 0) { if (await sdAuth(true)) continue; return null; }
-    if ([429, 500, 502, 503, 504].includes(r.status)) { await new Promise((ok) => setTimeout(ok, 600 * (a + 1))); continue; }
-    return null;
+// ===== مانجا (MangaDex API عامة): الطلب كيدوز من هنا باش ما يوقعش مشكل CORS =====
+ipcMain.handle('manga:api', async (_e, p) => {
+  p = String(p || '');
+  if (!/^\/(manga|at-home|chapter|cover)(\/|\?|$)/.test(p)) throw new Error('مسار غير صالح');
+  let res;
+  for (let k = 0; k < 3; k++) {     // MangaDex كيحدّ الطلبات (429): نعاودو مرتين بعد توقف قصير
+    res = await fetch('https://api.mangadex.org' + p, { headers: { 'User-Agent': 'SUNanime/1.0', 'Accept': 'application/json' }, signal: AbortSignal.timeout(20000) });
+    if (res.ok || (res.status !== 429 && res.status < 500)) break;
+    await new Promise(r => setTimeout(r, 1200 * (k + 1)));
   }
-  return null;
-}
-const sdVideos = (d) => {
-  const isO = (x) => x && typeof x === 'object' && !Array.isArray(x);
-  if (Array.isArray(d)) return d.filter(isO);
-  if (!isO(d)) return [];
-  for (const k of ['videos', 'data', 'results', 'items']) {
-    const v = d[k];
-    if (Array.isArray(v)) return v.filter(isO);
-    if (isO(v)) for (const n of ['videos', 'data', 'results', 'items']) if (Array.isArray(v[n])) return v[n].filter(isO);
-  }
-  return [];
-};
-const sdPoster = (u) => { u = String(u || ''); return !u ? '' : /^https?:/i.test(u) ? u : (SD.base || SD_DEFAULT) + (u.startsWith('/') ? '' : '/') + u; };
-function sdItem(v, det) {
-  det = det || {};
-  const id = String(v.id || det.id || ''), c = sdCatalog()[id] || {};
-  const cats = v.category || det.category || [];
-  const rs = det.review_stats && det.review_stats.average;
-  const score = rs || v.video_rating || (c.vote ? Number(c.vote).toFixed(1) : '');
-  const isMovie = v.is_series === false || String(v.type || det.type || '').toLowerCase() === 'movie';
-  return {
-    id: 'sd:' + id, name: String(v.title || v.series_title || det.title || c.title || ''), nameEn: c.title || '',
-    poster: sdPoster(v.poster_url || det.poster_url), logo: '', genres: cats.map((x) => x && x.name).filter(Boolean).join(','), score: score ? String(score) : '',
-    synopsis: String(v.description || det.description || ''), type: isMovie ? 'MOVIE' : 'SERIES', status: String(v.status_text || det.status_text || ''), season: '',
-    src: 'sd', dubbed: true, movie: isMovie
-  };
-}
-const sdDub = (v) => String(v.video_quality || '').includes('مدبلج');
-// قائمة الأنمي المدبلج: أحدث الحلقات أولاً ثم باقي الكتالوج (مفلتر على الأنمي فقط بالكتالوج المرفق)
-ipcMain.handle('dub:list', async () => {
-  if (SD.list && Date.now() - SD.list.t < 10 * 60e3) return SD.list.v;
-  const cat = sdCatalog(), out = [], seen = new Set();
-  const [feeds, pages] = await Promise.all([
-    Promise.all([1, 2, 3].map((p) => sdGet('/api/episodes', { page: p, per_page: 100 }))),
-    Promise.all(Array.from({ length: 8 }, (_, i) => sdGet('/api/search', { query: '', language: 'dub', page: i + 1, per_page: 50 })))
-  ]);
-  if (feeds.every((x) => x == null) && pages.every((x) => x == null)) throw new Error('تعذّر الاتصال بمصدر الدبلجة (Stardima)');
-  for (const f of feeds) for (const v of sdVideos(f)) {
-    const id = String(v.id || v.video_episode || '');
-    if (!id || seen.has(id) || !cat[id] || !sdDub(v)) continue;
-    seen.add(id); out.push(sdItem({ ...v, id }));
-  }
-  for (const f of pages) for (const v of sdVideos(f)) {
-    const id = String(v.id || '');
-    if (!id || seen.has(id) || !cat[id] || !sdDub(v)) continue;
-    seen.add(id); out.push(sdItem(v));
-  }
-  SD.list = { t: Date.now(), v: out };
-  return out;
+  if (!res.ok) throw new Error('MangaDex HTTP ' + res.status);
+  return res.json();
 });
-ipcMain.handle('dub:search', async (_e, q) => {
-  q = String(q || '').trim(); if (!q) return [];
-  const cat = sdCatalog(), out = [], seen = new Set();
-  const pages = await Promise.all([1, 2].map((p) => sdGet('/api/search', { query: q, language: 'dub', page: p, per_page: 50 })));
-  for (const f of pages) for (const v of sdVideos(f)) {
-    const id = String(v.id || '');
-    if (!id || seen.has(id) || !cat[id] || !sdDub(v)) continue;
-    seen.add(id); out.push(sdItem(v));
-  }
-  return out;
-});
-async function sdDetail(id) {
-  const d = await sdGet('/api/video/' + encodeURIComponent(id));
-  return d && typeof d === 'object' ? (d.data && typeof d.data === 'object' ? d.data : d) : null;
-}
-ipcMain.handle('dub:detail', async (_e, id) => { const d = await sdDetail(id); return d ? sdItem(d, d) : null; });
-ipcMain.handle('dub:episodes', async (_e, id) => {
-  const det = await sdDetail(id); if (!det) return { movie: false, eps: [] };
-  if (String(det.type || '').toLowerCase() === 'movie') return { movie: true, eps: [{ num: '1', title: det.title || 'Movie', id: String(det.id || id) }] };
-  const raw = [];
-  for (const s of det.seasons || []) {
-    if (!s || s.id == null) continue;
-    const items = []; let total = null;
-    for (let page = 1; page <= 20; page++) {
-      const r = await sdGet('/api/episodes/' + s.id, { page, per_page: 100 });
-      const v = sdVideos(r); if (!v.length) break;
-      items.push(...v); if (r && r.total != null) total = Number(r.total);
-      if ((total != null && items.length >= total) || v.length < 100) break;
+
+
+
+// ===== مانجا ليك (mangalik.net — قالب Madara): نجيبو الـ HTML من هنا والتحليل فـ الواجهة =====
+const MLK_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+const mlkOk = (u) => { try { const x = new URL(u); return x.protocol === 'https:' && x.hostname === 'mangalik.net'; } catch { return false; } };
+const mlkBlocked = (st, t) => st === 403 || st === 503 || st === 429 || /Just a moment|cf-chl|challenge-platform/i.test(String(t).slice(0, 6000));
+// إذا الموقع محمي (Cloudflare): نفتحو الصفحة فـ نافذة مخفية (متصفح حقيقي) ونقراو الـ HTML منها
+async function mlkViaWindow(loadUrl, postUrl) {
+  const w = new BrowserWindow({ show: false, width: 900, height: 700, webPreferences: { contextIsolation: true, sandbox: true, backgroundThrottling: false } });
+  try {
+    w.webContents.setUserAgent(MLK_UA);
+    await Promise.race([w.loadURL(loadUrl), new Promise((_r, rj) => setTimeout(() => rj(new Error('timeout')), 25000))]).catch(() => {});
+    for (let i = 0; i < 15; i++) {
+      const t = await w.webContents.executeJavaScript('document.title').catch(() => '');
+      if (t && !/just a moment|attention required|لحظة/i.test(t)) break;
+      await new Promise((r) => setTimeout(r, 1000));
     }
-    raw.push(...items);
-  }
-  const f = (x) => { const n = parseFloat(x); return isNaN(n) ? 0 : n; };
-  raw.sort((a, b) => f(a.season_number) - f(b.season_number) || f(a.episode_number) - f(b.episode_number) || String(a.id).localeCompare(String(b.id)));
-  const seen = new Set(), prep = [];
-  raw.forEach((it, i) => {
-    if (it.id == null || seen.has(it.id)) return; seen.add(it.id);
-    const title = String(it.title || '').trim();
-    const mt = title.match(/(?:ح|الحلقة|الحلقه|E|EP|Episode)\s*(\d+(?:\.\d+)?)/i);
-    let n = mt ? parseFloat(mt[1]) : (it.episode_number != null && !isNaN(parseFloat(it.episode_number)) ? parseFloat(it.episode_number) : i + 1);
-    prep.push([it, n, title]);
-  });
-  const useRaw = new Set(prep.map((x) => x[1])).size === prep.length;
-  return { movie: false, eps: prep.map(([it, n, title], i) => ({ num: String(useRaw ? n : i + 1), title, id: String(it.id) })) };
+    if (postUrl) return await w.webContents.executeJavaScript('fetch(' + JSON.stringify(postUrl) + ',{method:"POST",credentials:"include",headers:{"X-Requested-With":"XMLHttpRequest"}}).then(r=>r.text())');
+    return await w.webContents.executeJavaScript('document.documentElement.outerHTML');
+  } finally { try { w.destroy(); } catch {} }
+}
+ipcMain.handle('mlk:get', async (_e, url, post) => {
+  url = String(url || ''); if (!mlkOk(url)) throw new Error('رابط غير صالح');
+  const hd = { 'User-Agent': MLK_UA, 'Accept': 'text/html,application/xhtml+xml,*/*;q=0.8', 'Accept-Language': 'ar,en;q=0.8', 'Referer': 'https://mangalik.net/' };
+  try {
+    const init = post ? { method: 'POST', headers: Object.assign({}, hd, { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded' }), body: '' } : { headers: hd };
+    const r = await fetch(url, Object.assign({ signal: AbortSignal.timeout(20000) }, init));
+    const t = await r.text();
+    if (r.ok && !mlkBlocked(r.status, t)) return t;
+  } catch {}
+  const t = await mlkViaWindow(post ? url.replace(/ajax\/chapters\/?$/, '') : url, post ? url : '');
+  if (!t || mlkBlocked(200, t)) throw new Error('الموقع حاجب الطلب (Cloudflare) — جرّب مرة أخرى بعد شوية');
+  return t;
 });
-// آخر حلقات مدبلجة حقيقية من Stardima (نفس مصدر الحلقات، مش AniList)
-ipcMain.handle('dub:latest', async () => {
-  const cat = sdCatalog(), out = [], seen = new Set();
-  const feeds = await Promise.all([1, 2].map((p) => sdGet('/api/episodes', { page: p, per_page: 60 })));
-  for (const f of feeds) for (const v of sdVideos(f)) {
-    const id = String(v.id || v.video_episode || '');
-    if (!id || !cat[id] || !sdDub(v)) continue;
-    const n = parseFloat(v.episode_number), key = id + ':' + (v.episode_number || v.title);
-    if (seen.has(key)) continue; seen.add(key);
-    out.push({ ...sdItem({ ...v, id }), ep: isNaN(n) ? '' : String(n) });
-  }
-  return out;
-});
-async function sdAlive(url) {
-  for (const [method, headers] of [['HEAD', {}], ['GET', { Range: 'bytes=0-0' }]]) {
+
+// ===== صور المانجا: mgimg://i/?u=<رابط https> =====
+const mgIsMd = (h) => /(^|\.)mangadex\.(org|network)$/i.test(h);
+const mgImgOk = (h) => mgIsMd(h) || (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(h) && !/^\d+(\.\d+){3}$/.test(h) && !/(^|\.)(localhost|local|internal|lan)$/i.test(h));
+let mgActive = 0; const mgWait = [];
+const mgSlot = () => new Promise((ok) => { const go = () => { mgActive++; ok(); }; mgActive < 8 ? go() : mgWait.push(go); });
+const mgFree = () => { mgActive--; const n = mgWait.shift(); if (n) n(); };
+function setupMangaImages() {
+  protocol.handle('mgimg', async (req) => {
+    let u; try { u = new URL(new URL(req.url).searchParams.get('u') || ''); } catch { return new Response('bad', { status: 400 }); }
+    if (u.protocol !== 'https:' || !mgImgOk(u.hostname)) return new Response('forbidden', { status: 403 });
+    await mgSlot();
     try {
-      const r = await fetch(url, { method, headers: { 'User-Agent': UA, ...headers }, redirect: 'follow', signal: AbortSignal.timeout(6000) });
-      try { r.body && r.body.cancel(); } catch {}
-      if (r.status === 200 || r.status === 206) return true;
-    } catch {}
-  }
-  return false;
-}
-// ===== مستخرجات السيرفرات (Uqload, Mixdrop, Lulustream, StreamHG, Mp4upload, Forafile, Firestream, Vidtube, SaveFiles) — منقولة من ani-cli-arabic =====
-const B_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36';
-const B62 = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
-const toBase = (n, b) => { if (!n) return '0'; let o = ''; while (n) { o = B62[n % b] + o; n = Math.floor(n / b); } return o; };
-function packerCall(src) {
-  const st = src.indexOf('eval(function(p,a,c,k,e,d)'); if (st < 0) return null;
-  const a0 = src.indexOf('}(', st); if (a0 < 0) return null;
-  let i = a0 + 2, depth = 1, q = null, esc = false;
-  for (; i < src.length; i++) {
-    const ch = src[i];
-    if (esc) { esc = false; continue; }
-    if (ch === '\\') { esc = true; continue; }
-    if (q) { if (ch === q) q = null; continue; }
-    if (ch === "'" || ch === '"') { q = ch; continue; }
-    if (ch === '(') depth++; else if (ch === ')') { depth--; if (!depth) return src.slice(a0 + 2, i); }
-  }
-  return null;
-}
-function splitArgs(raw) {
-  const parts = []; let cur = '', q = null, esc = false, depth = 0;
-  for (const ch of raw) {
-    if (esc) { cur += ch; esc = false; continue; }
-    if (ch === '\\') { cur += ch; esc = true; continue; }
-    if (q) { cur += ch; if (ch === q) q = null; continue; }
-    if (ch === "'" || ch === '"') { q = ch; cur += ch; continue; }
-    if ('([{'.includes(ch)) depth++; else if (')]}'.includes(ch)) depth--;
-    if (ch === ',' && depth === 0) { parts.push(cur.trim()); cur = ''; continue; }
-    cur += ch;
-  }
-  parts.push(cur.trim()); return parts;
-}
-function unpackHtml(src) {
-  try {
-    const raw = packerCall(src); if (!raw) return src;
-    const p = splitArgs(raw); if (p.length < 4) return src;
-    const unq = (v) => { v = v.trim(); return v.length >= 2 && '\'"'.includes(v[0]) && v[v.length - 1] === v[0] ? v.slice(1, -1) : v; };
-    let payload = unq(p[0]); const base = parseInt(p[1], 10), count = parseInt(p[2], 10);
-    let w = p[3].trim(); if (w.includes('.split(')) w = w.split('.split(')[0];
-    const words = unq(w).split('|');
-    for (let i = count - 1; i >= 0; i--) if (i < words.length && words[i]) payload = payload.replace(new RegExp('\\b' + toBase(i, base).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), () => words[i]);
-    return payload.replace(/\\(['"\/])/g, '$1');
-  } catch { return src; }
-}
-async function hGet(url, headers, opt = {}) {
-  try {
-    const r = await fetch(url, { method: opt.method || 'GET', body: opt.body, headers: { 'User-Agent': B_UA, ...headers }, redirect: 'follow', signal: AbortSignal.timeout(8000) });
-    if (!r.ok) return null;
-    return { text: await r.text(), cookies: (r.headers.getSetCookie ? r.headers.getSetCookie() : []).map((c) => c.split(';')[0]).filter(Boolean) };
-  } catch { return null; }
-}
-const reMedia = /https?:\/\/[^\s"'<>\\]+\.(?:m3u8|mp4)[^\s"'<>\\]*/;
-const reSrc = /sources:\s*\[\s*\{\s*file:\s*["']([^"']+)["']/;
-const hostOfU = (u) => { try { return new URL(u).host; } catch { return ''; } };
-const firstMedia = (t) => { const a = reSrc.exec(t); if (a) return a[1]; const b = reMedia.exec(t); return b ? b[0] : null; };
-const hosts = {
-  async uqload(url) {
-    const mm = /(?:e\/|embed-|embed\/|embed\.php\?id=)?([a-zA-Z0-9]{12})/.exec(url); if (!mm) return null;
-    const host = hostOfU(url) || 'uqload.vc', headers = { Referer: `https://${host}/`, Origin: `https://${host}` };
-    const r = await hGet(`https://${host}/${mm[1]}.html`, headers); if (!r) return null;
-    const d = /sources:\s*\[\s*"([^"]+)"/.exec(r.text); if (d) return { url: d[1], headers };
-    const u = unpackHtml(r.text); let s = reMedia.exec(u); s = s ? s[0] : (/file\s*:\s*["'](https?:\/\/[^"']+)["']/.exec(u) || [])[1];
-    return s ? { url: s.replace(/' ?\+ ?'/g, ''), headers } : null;
-  },
-  async savefiles(url) {
-    const mm = /\/(?:e|v|d)\/([a-zA-Z0-9_-]+)/.exec(url); if (!mm) return null;
-    const host = hostOfU(url) || 'savefiles.com';
-    const r = await hGet(`https://${host}/dl`, { Referer: url, Origin: `https://${host}`, 'Content-Type': 'application/x-www-form-urlencoded' }, { method: 'POST', body: new URLSearchParams({ op: 'embed', file_code: mm[1], auto: '1', referer: url }) });
-    if (!r) return null; const s = firstMedia(r.text);
-    return s ? { url: s, headers: { Referer: `https://${host}/`, Origin: `https://${host}` } } : null;
-  },
-  async mixdrop(url) {
-    let origin = 'https://mixdrop.top'; try { origin = new URL(url).origin; } catch {}
-    const r = await hGet(url, { Referer: origin + '/' }); if (!r) return null;
-    let mt = /MDCore\.wurl\s*=\s*"([^"]+)"/.exec(r.text); if (!mt) mt = /MDCore\.wurl\s*=\s*"([^"]+)"/.exec(unpackHtml(r.text)); if (!mt) return null;
-    let s = mt[1].replace(/&amp;/g, '&').replace(/\\\//g, '/');
-    if (s.startsWith('//')) s = 'https:' + s; else if (s.startsWith('/')) s = origin + s;
-    const headers = { Referer: origin + '/' }; if (r.cookies.length) headers.Cookie = r.cookies.join('; ');
-    return { url: s, headers };
-  },
-  async lulustream(url) {
-    const mm = /(?:e\/|embed-|embed\/)?([a-zA-Z0-9]{12})/.exec(url), host = hostOfU(url) || 'luluvdo.com';
-    const target = mm ? `https://${host}/e/${mm[1]}` : url;
-    const r = await hGet(target, { Referer: target }); if (!r) return null; const s = firstMedia(unpackHtml(r.text));
-    return s ? { url: s, headers: { Referer: target } } : null;
-  },
-  async streamhg(url) {
-    url = url.replace(/https?:\/\/(www\.)?(davioad|auvexiug|guxhag)\.com/, 'https://haxloppd.com');
-    const r = await hGet(url, { Referer: url }); if (!r) return null; const t = unpackHtml(r.text);
-    const a = /(?:file|source|src)\s*:\s*["'](https?:\/\/[^"']*?(?:master\.txt|master\.m3u8|\.m3u8)[^"']*?)["']/i.exec(t);
-    const s = a ? a[1] : (reMedia.exec(t) || [])[0];
-    return s ? { url: s, headers: { Referer: url }, hls: true } : null;
-  },
-  async mp4upload(url) {
-    const r = await hGet(url, { Referer: url }); if (!r) return null; const t = unpackHtml(r.text);
-    const a = /src:\s*"(https?:\/\/[^"']+\.mp4)"/.exec(t) || /player\.src\(\s*["'](https?:\/\/[^"']+\.mp4)["']\s*\)/.exec(t);
-    return a ? { url: a[1], headers: { Referer: url } } : null;
-  },
-  async forafile(url) {
-    const r = await hGet(url, { Referer: url }); if (!r) return null;
-    const a = /file\s*:\s*["'](https?:\/\/[^"']+)["']/.exec(unpackHtml(r.text));
-    return a ? { url: a[1], headers: { Referer: url } } : null;
-  },
-  async firestream(url) {
-    const r = await hGet(url, { Referer: url }); if (!r) return null;
-    const a = /<script\s+id=["']video-data["']\s+type=["']application\/json["']>([\s\S]*?)<\/script>/.exec(r.text); if (!a) return null;
-    try { const f = JSON.parse(a[1]).file; return f && /^https?:/.test(f) ? { url: f, headers: { Referer: url } } : null; } catch { return null; }
-  },
-  async vidtube(url) {
-    const r = await hGet(url, { Referer: url }); if (!r) return null; const s = firstMedia(unpackHtml(r.text));
-    return s ? { url: s, headers: { Referer: url } } : null;
-  },
-  async generic(url) {
-    if (/\.(mp4|m3u8|mkv)/i.test(url)) return { url, headers: {} };
-    const r = await hGet(url, { Referer: url }); if (!r) return null; const a = reMedia.exec(unpackHtml(r.text));
-    return a ? { url: a[0], headers: { Referer: url } } : null;
-  }
-};
-function pickHost(label, url) {
-  const t = (label + ' ' + url).toLowerCase();
-  const has = (...k) => k.some((x) => t.includes(x));
-  if (has('uqload')) return 'uqload'; if (has('savefiles')) return 'savefiles'; if (has('mixdrop')) return 'mixdrop';
-  if (has('lulustream', 'luluvdo')) return 'lulustream'; if (has('streamhg', 'hgcloud')) return 'streamhg'; if (has('mp4upload')) return 'mp4upload';
-  if (has('forafile')) return 'forafile'; if (has('firestream')) return 'firestream'; if (has('vidtube', 'watchtube')) return 'vidtube';
-  return 'generic';
-}
-
-// ===== بروكسي محلي: كيزيد الـ Referer/Cookie ويعاود يكتب روابط HLS، باش المشغّل يشغل السيرفرات المحمية =====
-let prox = null; const proxTab = new Map(), proxKey = new Map(); let proxN = 0;
-function proxReg(url, headers) {
-  const k = url + '|' + JSON.stringify(headers || {});
-  if (proxKey.has(k)) return proxKey.get(k);
-  const id = String(++proxN); proxTab.set(id, { url, headers: headers || {} }); proxKey.set(k, id);
-  if (proxTab.size > 4000) { const f = proxTab.keys().next().value; proxTab.delete(f); }
-  return id;
-}
-function proxStart() {
-  if (prox) return prox;
-  prox = new Promise((resolve, reject) => {
-    const srv = http.createServer(async (req, res) => {
-      const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Range', 'Access-Control-Expose-Headers': 'Content-Range,Content-Length,Accept-Ranges' };
-      if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
-      const mt = /^\/p\/(\d+)\//.exec(req.url || ''); const ent = mt && proxTab.get(mt[1]);
-      if (!ent) { res.writeHead(404, cors); return res.end(); }
-      const ac = new AbortController(); res.on('close', () => ac.abort());
-      try {
-        const h = { 'User-Agent': B_UA, ...ent.headers }; if (req.headers.range) h.Range = req.headers.range;
-        const r = await fetch(ent.url, { headers: h, redirect: 'follow', signal: ac.signal });
-        const ct = r.headers.get('content-type') || '';
-        if (/\.m3u8|master\.txt/i.test(ent.url) || /mpegurl/i.test(ct)) {
-          const txt = await r.text();
-          if (txt.trimStart().startsWith('#EXTM3U')) {
-            const base = r.url || ent.url, port = srv.address().port;
-            const wrap = (u) => { let a; try { a = new URL(u, base).href; } catch { return u; } const hls = /\.m3u8|master\.txt|playlist/i.test(a); return `http://127.0.0.1:${port}/p/${proxReg(a, ent.headers)}/${hls ? 'index.m3u8' : 'seg.ts'}`; };
-            const out = txt.split(/\r?\n/).map((l) => !l.trim() ? l : l.startsWith('#') ? l.replace(/URI="([^"]+)"/g, (_m, u) => `URI="${wrap(u)}"`) : wrap(l.trim())).join('\n');
-            res.writeHead(200, { ...cors, 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-store' }); return res.end(out);
+      let last = 0;
+      for (let k = 0; k < 3; k++) {
+        try {
+          const hd = mgIsMd(u.hostname)
+            ? { 'User-Agent': 'SUNanime/1.0', 'Accept': 'image/avif,image/webp,image/*,*/*' }
+            : { 'User-Agent': MLK_UA, 'Accept': 'image/avif,image/webp,image/*,*/*', 'Referer': 'https://mangalik.net/' };   // مانجا ليك: Referer ضروري (حماية الـ hotlink)
+          const r = await fetch(u.href, { headers: hd, signal: AbortSignal.timeout(25000), redirect: 'follow' });
+          last = r.status;
+          if (r.ok) {
+            const buf = Buffer.from(await r.arrayBuffer());
+            if (buf.length < 200) { last = 502; continue; }
+            return new Response(buf, { status: 200, headers: { 'Content-Type': r.headers.get('content-type') || 'image/jpeg', 'Cache-Control': 'public, max-age=2592000' } });
           }
-          res.writeHead(r.status, { ...cors, 'Content-Type': ct || 'text/plain' }); return res.end(txt);
-        }
-        const hd = { ...cors, 'Content-Type': ct || 'video/mp4', 'Accept-Ranges': r.headers.get('accept-ranges') || 'bytes' };
-        if (!r.headers.get('content-encoding') && r.headers.get('content-length')) hd['Content-Length'] = r.headers.get('content-length');
-        if (r.headers.get('content-range')) hd['Content-Range'] = r.headers.get('content-range');
-        res.writeHead(r.status, hd);
-        if (!r.body) return res.end();
-        require('stream').Readable.fromWeb(r.body).on('error', () => res.destroy()).pipe(res);
-      } catch { try { res.writeHead(502, cors); res.end(); } catch {} }
-    });
-    srv.on('error', reject);
-    srv.listen(0, '127.0.0.1', () => resolve(srv));
+          if (r.status === 404 || r.status === 403) break;
+        } catch { last = 504; }
+        await new Promise((x) => setTimeout(x, 700 * (k + 1)));
+      }
+      return new Response('fail', { status: last || 502 });
+    } finally { mgFree(); }
   });
-  return prox;
 }
-// يحوّل رابط سيرفر (Uqload/Mixdrop…) لرابط محلي يشتغل فـ المشغّل. كيرجع null إلا فشل.
-async function resolveHost(url, label = '') {
-  const kind = pickHost(label, url);
-  const r = await Promise.race([hosts[kind](url).catch(() => null), new Promise((ok) => setTimeout(() => ok(null), 14000))]);
-  if (!r || !r.url) return null;
-  const srv = await proxStart(), hls = r.hls || /\.m3u8|master\.txt/i.test(r.url);
-  return { url: `http://127.0.0.1:${srv.address().port}/p/${proxReg(r.url, r.headers)}/${hls ? 'index.m3u8' : 'video.mp4'}`, res: (/(1080|720|480|360)/.exec(r.url) || [])[1] ? (/(1080|720|480|360)/.exec(r.url))[1] + 'p' : '', kind };
-}
-ipcMain.handle('host:resolve', (_e, url) => (/^https?:\/\//i.test(String(url || '')) ? resolveHost(String(url)) : null));
-
-ipcMain.handle('dub:streams', async (_e, { id, ep, movie }) => {
-  let servers;
-  if (movie) { const d = await sdDetail(id); servers = d && d.servers; }
-  else {
-    const d = await sdGet('/api/episodes/' + encodeURIComponent(ep) + '/servers');
-    servers = d && (Array.isArray(d) ? d : (d.servers || (Array.isArray(d.data) ? d.data : d.data && d.data.servers)));
-  }
-  servers = (Array.isArray(servers) ? servers : []).filter((s) => s && typeof s === 'object' && /^https?:/i.test(String(s.url || '').trim()));
-  const res = (u) => { const x = /(1080|720|480|360)/.exec(u); return x ? x[1] + 'p' : ''; };
-  const out = await Promise.all(servers.map(async (s) => {
-    const url = String(s.url).trim(), label = String(s.label || 'Server');
-    if (/backup/i.test(label)) return (await sdAlive(url)) ? { label, url, res: res(url), direct: true } : null;
-    const rr = await resolveHost(url, label).catch(() => null);
-    return rr ? { label, url: rr.url, res: rr.res || res(url), direct: true } : { label, url, res: res(url), direct: false };
-  }));
-  const ok = out.filter(Boolean);
-  return [...ok.filter((x) => x.direct), ...ok.filter((x) => !x.direct)];
-});
 
 // ===== أنمي تزيدوه أنت: ملف custom.json (في مجلد بيانات التطبيق) =====
 const fs = require('fs');
@@ -850,8 +860,8 @@ function ensureCustom() {
     if (!fs.existsSync(f)) fs.writeFileSync(f, '[]');
     const ex = path.join(path.dirname(f), 'custom.example.json');
     if (!fs.existsSync(ex)) fs.writeFileSync(ex, JSON.stringify([{
-      name: 'اسم الأنمي بالعربية', nameEn: 'English name', poster: 'https://example.com/poster.jpg', logo: 'https://example.com/logo.png',
-      genres: 'Action,Drama', synopsis: 'وصف قصير', type: 'TV', score: '8.5', dubbed: true,
+      name: 'اسم الأنمي بالعربية', nameEn: 'English name', poster: 'https://example.com/poster.jpg',
+      genres: 'Action,Drama', synopsis: 'وصف قصير', type: 'TV', score: '8.5',
       episodes: [
         { num: '1', url: 'https://example.com/ep1.mp4' },
         { num: '2', urls: [{ name: 'سيرفر 1', url: 'https://example.com/ep2.mp4' }, { name: 'ميديافاير', url: 'https://www.mediafire.com/file/xxxx' }] }
@@ -869,53 +879,16 @@ ipcMain.handle('custom:list', () => {
 ipcMain.handle('custom:open', () => shell.openPath(ensureCustom()));
 
 // إشعارات النظام (حلقة جديدة)
-if (process.platform === 'win32') app.setAppUserModelId('com.wayanime.app');
-// تحميل صورة الأنمي (poster) للإشعار وتخزينها مؤقتاً
-async function notifyImage(url) {
-  try {
-    if (!/^https?:\/\//i.test(String(url || ''))) return null;
-    const dir = path.join(app.getPath('temp'), 'wayanime-notify');
-    fsx.mkdirSync(dir, { recursive: true });
-    const f = path.join(dir, require('crypto').createHash('md5').update(url).digest('hex') + '.jpg');
-    if (!fsx.existsSync(f)) {
-      const res = await require('electron').net.fetch(url, { signal: AbortSignal.timeout(8000) });
-      if (!res.ok) return null;
-      fsx.writeFileSync(f, Buffer.from(await res.arrayBuffer()));
-    }
-    const img = nativeImage.createFromPath(f);
-    return img.isEmpty() ? null : { file: f, img };
-  } catch { return null; }
-}
-const xmlEsc = (s) => String(s).replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]));
-ipcMain.handle('notify:show', async (_e, { title, body, id, image }) => {
+app.setPath('userData', path.join(app.getPath('appData'), 'WayTrk'));   // نبقيو نفس مجلد البيانات القديم (المفضلة، الجلسة، التحميلات)
+if (process.platform === 'win32') app.setAppUserModelId('com.waytrk.app');
+ipcMain.handle('notify:show', (_e, { title, body, id }) => {
   if (!Notification.isSupported()) return false;
-  title = String(title || 'WayAnime').slice(0, 120); body = String(body || '').slice(0, 250);
-  const appIcon = path.join(__dirname, 'assets', 'icon.png');
-  const pic = await notifyImage(image);
-  const open = () => {
+  const n = new Notification({ title: String(title || 'ANISPEED').slice(0, 120), body: String(body || '').slice(0, 250), icon: path.join(__dirname, 'assets', 'icon.png') });
+  n.on('click', () => {
     const w = BrowserWindow.getAllWindows()[0];
     if (w) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); if (id) w.webContents.send('notify:open', id); }
-  };
-  const plain = () => {
-    const n = new Notification({ title, body, icon: pic ? pic.img : appIcon });
-    n.on('click', open); n.show();
-  };
-  if (pic && process.platform === 'win32') {
-    // ويندوز: صورة الأنمي كبيرة فوق الإشعار + لوغو التطبيق صغير
-    const toastXml = '<toast><visual><binding template="ToastGeneric">' +
-      '<image placement="hero" src="' + xmlEsc(pic.file) + '"/>' +
-      '<image placement="appLogoOverride" hint-crop="circle" src="' + xmlEsc(appIcon) + '"/>' +
-      '<text>' + xmlEsc(title) + '</text><text>' + xmlEsc(body) + '</text>' +
-      '</binding></visual></toast>';
-    try {
-      const n = new Notification({ toastXml });
-      n.on('click', open);
-      n.on('failed', () => plain());
-      n.show();
-      return true;
-    } catch {}
-  }
-  plain();
+  });
+  n.show();
   return true;
 });
 ipcMain.handle('bg:set', (_e, o) => {
@@ -924,29 +897,331 @@ ipcMain.handle('bg:set', (_e, o) => {
   try { app.setLoginItemSettings({ openAtLogin: bg.keep && bg.autostart, args: ['--hidden'] }); } catch {}
   return true;
 });
-// صفحة محمية بـ Cloudflare (مثل Anime3rb): نفتحوها فـ نافذة مخفية ونرجعو الـ HTML بعد ما يتحل التحدي
-ipcMain.handle('web:browserHtml', async (_e, url) => {
-  if (!/^https:\/\//i.test(url)) throw new Error('رابط غير صالح');
-  const w = new BrowserWindow({ show: false, width: 1100, height: 800, webPreferences: { partition: 'persist:cf', backgroundThrottling: false, sandbox: true } });
-  try {
-    w.webContents.setUserAgent(UA);
-    w.loadURL(url).catch(() => {});
-    const t0 = Date.now();
-    while (Date.now() - t0 < 30000) {
-      await new Promise((r) => setTimeout(r, 1200));
-      if (w.isDestroyed()) break;
-      const ok = await w.webContents.executeJavaScript(
-        "!!document.querySelector('script[type=\"application/ld+json\"]') && !/just a moment|attention required/i.test(document.title)").catch(() => false);
-      if (ok) return await w.webContents.executeJavaScript('document.documentElement.outerHTML');
+// ===== Stardima (مدبلج): كود الـ addon الأصلي (API الموقع + مستخرج الفيديوهات) =====
+const sdLib = require('./stardima/stardima');
+const sdRes = require('./stardima/resolver');
+const sdHost = require('./stardima/hosts');
+const sdUni = require('./stardima/universal');   // محلّل شامل لكل السيرفرات
+const sdRef = new Map(); let sdLastRef = '', sdLastAt = 0;      // referer لكل دومين فيديو
+const baseDom = (h) => String(h).split('.').slice(-2).join('.');
+const mediaLike = (p) => /\.(m3u8|ts|mp4|m4s|aac|key|vtt)(\?|$)/i.test(p);
+function setupSdHeaders() {
+  const ses = require('electron').session.defaultSession, filter = { urls: ['http://*/*', 'https://*/*'] };
+  const refFor = (d) => {
+    if (d.resourceType === 'image') { try { const h = new URL(d.url).hostname; if (/anime4up|aniime4up|witanime/i.test(h)) return 'https://' + h + '/'; } catch {} }
+    if (!sdRef.size) return '';
+    const u = new URL(d.url), hit = sdRef.get(baseDom(u.hostname));
+    if (hit) return hit;
+    return (d.resourceType === 'media' || d.resourceType === 'xhr') && mediaLike(u.pathname + u.search) && Date.now() - sdLastAt < 3 * 3600e3 ? sdLastRef : '';
+  };
+  ses.webRequest.onBeforeSendHeaders(filter, (d, cb) => {
+    try { if (d.resourceType === 'subFrame' && !/(^|\.)(youtube\.com|youtube-nocookie\.com)$/i.test(new URL(d.url).hostname)) { const o = new URL(d.url).origin; if (!/^file:/i.test(o)) { d.requestHeaders['Referer'] = o + '/'; } } } catch {}
+    try { if (ytLastUa && /(^|\.)googlevideo\.com$/i.test(new URL(d.url).hostname)) d.requestHeaders['User-Agent'] = ytLastUa; } catch {}
+    try { const ref = refFor(d); if (ref) { d.requestHeaders['Referer'] = ref; d.requestHeaders['Origin'] = new URL(ref).origin; } } catch {}
+    cb({ requestHeaders: d.requestHeaders });
+  });
+  ses.webRequest.onHeadersReceived(filter, (d, cb) => {
+    const h = d.responseHeaders || {};
+    if (d.resourceType === 'subFrame') {   // نسمحو بعرض صفحات السيرفرات داخل التطبيق
+      for (const k of Object.keys(h)) {
+        const l = k.toLowerCase();
+        if (l === 'x-frame-options') delete h[k];
+        else if (l === 'content-security-policy') h[k] = h[k].map((v) => v.replace(/frame-ancestors[^;]*;?/gi, ''));
+      }
     }
-    throw new Error('Cloudflare');
-  } finally { try { if (!w.isDestroyed()) w.destroy(); } catch {} }
+    if (d.resourceType === 'image' && d.method === 'GET' && d.statusCode >= 200 && d.statusCode < 300) {   // نجبرو الكاش (30 يوم) للبوسترات
+      for (const k of Object.keys(h)) if (/^(cache-control|pragma|expires|etag|vary)$/i.test(k)) delete h[k];
+      h['Cache-Control'] = ['public, max-age=2592000, immutable'];
+    }
+    try { if (refFor(d)) { for (const k of Object.keys(h)) if (k.toLowerCase() === 'access-control-allow-origin') delete h[k]; h['Access-Control-Allow-Origin'] = ['*']; } } catch {}
+    cb({ responseHeaders: h });
+  });
+}
+ipcMain.handle('sd:catalog', (_e, o) => sdLib.getCatalog(o || {}));
+ipcMain.handle('sd:meta', async (_e, id) => {
+  const [type, ...rest] = String(id || '').split(':'), slug = rest.join(':');
+  if (!slug) throw new Error('id غير صالح');
+  return type === 'movie' ? sdLib.getMovieMeta(slug) : sdLib.getSeriesMeta(slug);
 });
+ipcMain.handle('sd:streams', async (_e, ref) => {
+  ref = ref || {};
+  const r = ref.type === 'movie' ? await sdRes.getMovieServers(ref.slug) : await sdRes.getServers(ref.episodeId);
+  if (r.blocked) return { streams: [], note: String(r.reason || 'محظورة') };
+  const list = (await sdRes.orderServers(r.servers || [], { probe: false })).slice(0, 8);
+  const got = await Promise.all(list.map(async (s) => {
+    try { const x = await Promise.race([sdUni.resolve(s.embedUrl), new Promise((r) => setTimeout(() => r(null), 12000))]); return x && x.url ? { name: s.name || 'server', url: x.url, type: x.type, referer: x.referer } : null; } catch { return null; }
+  }));
+  const streams = got.filter(Boolean);
+  for (const s of streams) { try { if (s.referer) sdRef.set(baseDom(new URL(s.url).hostname), s.referer); } catch {} }
+  if (streams.length && streams[0].referer) { sdLastRef = streams[0].referer; sdLastAt = Date.now(); }
+  return { streams, note: streams.length ? '' : (r.pending ? 'السيرفرات ما زالت قيد المعالجة' : '') };
+});
+
+// حلّ أي رابط سيرفر (Uqload, Mp4upload, Voe, Dood, Mediafire...) لرابط فيديو مباشر باش يتشغّل داخل التطبيق
+function toEmbed(u) {
+  try {
+    const x = new URL(u), h = x.hostname.replace(/^www\./, ''), id = x.pathname.split('/').filter(Boolean).pop() || '';
+    if (/uqload/i.test(h)) return `https://${h}/embed-${id.replace(/\.html$/, '')}.html`;
+    if (/mp4upload/i.test(h)) return `https://www.mp4upload.com/embed-${id.replace(/\.html$/, '')}.html`;
+    if (/dsvplay|dood|d000d|ds2play/i.test(h)) return `https://${h}/e/${id}`;
+    if (/voe\.sx/i.test(h)) return `https://voe.sx/e/${id}`;
+  } catch {}
+  return u;
+}
+const hostCache = new Map();   // رابط السيرفر -> { t, r }  (نتيجة التحليل، 4 دقايق)
+const rememberRef = (r) => { try { if (r && r.url && r.referer) { sdRef.set(baseDom(new URL(r.url).hostname), r.referer); sdLastRef = r.referer; sdLastAt = Date.now(); } } catch {} };
+// يوتيوب كيرفض الـ embed من file:// (Error 152-4): كنعرضوه عبر صفحة http محلية باش يوصلو Referer/Origin صحيح
+let ytSrv = null, ytPort = 0;
+function ytLocal(id) {
+  return new Promise((resolve) => {
+    const mk = () => resolve(`http://127.0.0.1:${ytPort}/yt?v=${encodeURIComponent(id)}`);
+    if (ytSrv) return mk();
+    ytSrv = http.createServer((req, res) => {
+      try {
+        const u = new URL(req.url, 'http://127.0.0.1'), v = (u.searchParams.get('v') || '').replace(/[^\w-]/g, '');
+        const origin = `http://127.0.0.1:${ytPort}`;
+        const src = `https://www.youtube.com/embed/${v}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(origin)}`;
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Referrer-Policy': 'strict-origin-when-cross-origin' });
+        res.end(`<!doctype html><meta charset=utf-8><meta name=referrer content="strict-origin-when-cross-origin"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{border:0;width:100%;height:100%}</style><iframe src="${src}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`);
+      } catch { res.writeHead(400); res.end(); }
+    });
+    ytSrv.listen(0, '127.0.0.1', () => { ytPort = ytSrv.address().port; mk(); });
+  });
+}
+const ytId = (u) => { try { const x = new URL(u); if (/(^|\.)youtube(-nocookie)?\.com$/i.test(x.hostname)) { const m = x.pathname.match(/\/embed\/([\w-]{6,})/); return m ? m[1] : x.searchParams.get('v'); } if (/(^|\.)youtu\.be$/i.test(x.hostname)) return x.pathname.slice(1); } catch {} return null; };
+// YouTube: نجيبو رابط HLS/MP4 مباشر من innertube (بلا iframe) باش يتشغل فـ مشغّل التطبيق ديالنا
+const YT_CLIENTS = [
+  { name: 'IOS', id: 5, ver: '20.10.4', ua: 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)',
+    ctx: { clientName: 'IOS', clientVersion: '20.10.4', deviceMake: 'Apple', deviceModel: 'iPhone16,2', osName: 'iPhone', osVersion: '18.3.2.22D82', hl: 'en', gl: 'US' } },
+  { name: 'ANDROID_VR', id: 28, ver: '1.60.19', ua: 'com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip',
+    ctx: { clientName: 'ANDROID_VR', clientVersion: '1.60.19', deviceMake: 'Oculus', deviceModel: 'Quest 3', androidSdkVersion: 32, osName: 'Android', osVersion: '12L', hl: 'en', gl: 'US' } },
+  { name: 'TV_EMBEDDED', id: 85, ver: '2.0', ua: 'Mozilla/5.0 (PlayStation; PlayStation 4/12.00) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.4 Safari/605.1.15', embed: true,
+    ctx: { clientName: 'TVHTML5_SIMPLY_EMBEDDED_PLAYER', clientVersion: '2.0', hl: 'en', gl: 'US' } }
+];
+let ytLastUa = '';   // User-Agent ديال الـ client اللي جاب الرابط (روابط googlevideo كتحتاجو)
+async function youtubeDirect(id) {
+  for (const c of YT_CLIENTS) {
+    try {
+      const r = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': c.ua, 'X-YouTube-Client-Name': String(c.id), 'X-YouTube-Client-Version': c.ver, 'Origin': 'https://www.youtube.com' },
+        body: JSON.stringify({ context: Object.assign({ client: c.ctx }, c.embed ? { thirdParty: { embedUrl: 'https://www.youtube.com/watch?v=' + id } } : {}), videoId: id, contentCheckOk: true, racyCheckOk: true }),
+        signal: AbortSignal.timeout(12000)
+      });
+      if (!r.ok) continue;
+      const j = await r.json();
+      if (!j || !j.streamingData || (j.playabilityStatus && j.playabilityStatus.status !== 'OK')) continue;
+      const sd = j.streamingData;
+      ytLastUa = c.ua;
+      if (sd.hlsManifestUrl) return { url: sd.hlsManifestUrl, type: 'hls' };
+      // mp4 مدموج (صوت+صورة) بأعلى جودة
+      const f = (sd.formats || []).filter((x) => x && x.url && /video\/mp4/.test(x.mimeType || '') && x.audioQuality).sort((a, b) => (b.height || 0) - (a.height || 0))[0];
+      if (f) return { url: f.url, type: 'mp4' };
+    } catch {}
+  }
+  return null;
+}
+// Dailymotion: نجيبو رابط HLS المباشر من metadata (باش يتشغل فـ مشغّل التطبيق بدل iframe)
+const dmIdOf = (u) => { try { const x = new URL(u); if (/(^|\.)dailymotion\.com$/i.test(x.hostname)) { const m = x.pathname.match(/\/(?:embed\/)?video\/([a-z0-9]+)/i); return m ? m[1] : null; } if (/(^|\.)dai\.ly$/i.test(x.hostname)) { const m = x.pathname.match(/^\/([a-z0-9]+)/i); return m ? m[1] : null; } } catch {} return null; };
+async function dailymotionDirect(id) {
+  for (let k = 0; k < 2; k++) {
+    try {
+      const r = await fetch('https://www.dailymotion.com/player/metadata/video/' + encodeURIComponent(id), { headers: { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9', 'Referer': 'https://www.dailymotion.com/' }, signal: AbortSignal.timeout(12000), redirect: 'follow' });
+      if (!r.ok) continue;
+      const j = await r.json();
+      if (j && j.error) return null;                       // فيديو خاص / محظور فـ بلدك
+      const q = (j && j.qualities) || {};
+      const pick = (q.auto || []).find((x) => x && /mpegurl|m3u8/i.test((x.type || '') + (x.url || '')) && x.url);
+      if (pick) return pick.url;
+      const keys = Object.keys(q).filter((n) => /^\d+$/.test(n)).sort((a, b) => b - a);
+      for (const n of keys) { const f = (q[n] || []).find((x) => x && x.url); if (f) return f.url; }
+    } catch {}
+  }
+  return null;
+}
+async function resolveAny(url) {
+  url = String(url || '');
+  if (!/^https?:\/\//i.test(url)) return null;
+  const c = hostCache.get(url);
+  if (c && Date.now() - c.t < 4 * 60e3) { rememberRef(c.r); return c.r; }
+  let r = null;
+  const yid = ytId(url);
+  if (yid) {
+    const d = await youtubeDirect(yid);
+    r = d ? { url: d.url, type: d.type, referer: 'https://www.youtube.com/', ytId: yid } : { embed: await ytLocal(yid), yt: true };
+  }
+  else if (dmIdOf(url)) { const d = await dailymotionDirect(dmIdOf(url)); r = d ? { url: d, type: /\.m3u8|mpegurl/i.test(d) ? 'hls' : 'mp4', referer: 'https://www.dailymotion.com/', checked: true } : { embed: url }; }
+  else if (/mediafire\./i.test(url)) { const d = await mediafireDirect(url); r = d ? { url: d, type: 'mp4' } : null; }
+  else if (/\.(mp4|m3u8|webm|mkv|avi|mov|m4v|flv|ts|ogv|3gp)(\?|$)/i.test(url)) r = { url, type: /\.m3u8/i.test(url) ? 'hls' : 'mp4' };
+  else {
+    const emb = toEmbed(url), x = await sdUni.resolve(emb);
+    // ما قدرناش نجيبو فيديو مباشر؟ نخلّيو صفحة السيرفر تتعرض داخل التطبيق (iframe)
+    r = x && x.url ? { url: x.url, type: x.type, referer: x.referer } : { embed: emb };
+  }
+  if (r) { hostCache.set(url, { t: Date.now(), r }); rememberRef(r); }
+  return r;
+}
+ipcMain.handle('host:resolve', async (_e, url) => {
+  const r = await resolveAny(url);
+  if (!r) return null;
+  return r.embed ? { embed: r.embed } : { url: r.url, type: r.type };
+});
+// فحص سيرفر: نحلّوه ونجرّبو نجيبو أول بايتات الفيديو؛ اللي ما خدمش كيتحيّد من اللائحة
+ipcMain.handle('host:check', async (_e, url) => {
+  try {
+    const r = await Promise.race([resolveAny(url), new Promise((res) => setTimeout(() => res(null), 25000))]);
+    if (!r) return { ok: false };
+    if (r.yt) return { ok: true, embed: r.embed };
+    if (r.embed) return { ok: false, embed: r.embed };
+    if (r.checked === undefined) {
+      let ref = r.referer || ''; try { ref = ref || sdRef.get(baseDom(new URL(r.url).hostname)) || ''; } catch {}
+      r.checked = await sdUni.probe(r.url, ref, 9000, r.type);
+      if (!r.checked && r.ytId) {   // المباشر ما خدمش؟ نرجعو للـ iframe ديال يوتيوب
+        const e = { embed: await ytLocal(r.ytId), yt: true };
+        hostCache.set(url, { t: Date.now(), r: e });
+        return { ok: true, embed: e.embed };
+      }
+    }
+    return { ok: !!r.checked, url: r.url, type: r.type };
+  } catch { return { ok: false }; }
+});
+
+// ===== قوائم تشغيل YouTube (المسلسلات المدبلجة): نجيبو الحلقات من صفحة القائمة + continuation =====
+const ytPlCache = new Map();
+ipcMain.handle('yt:playlist', async (_e, ref) => {
+  ref = String(ref || '');
+  const c = ytPlCache.get(ref); if (c && Date.now() - c.t < 15 * 60e3) return c.r;
+  const H = { 'User-Agent': UA, 'Accept-Language': 'ar,en;q=0.8', Cookie: 'CONSENT=YES+1; SOCS=CAI' };
+  const getPage = async (u) => { const res = await fetch(u, { headers: H, signal: AbortSignal.timeout(20000), redirect: 'follow' }); return res.text(); };
+  const initial = (html) => { const k = html.indexOf('ytInitialData = '); if (k < 0) return null; const e = html.indexOf(';</script>', k); try { return JSON.parse(html.slice(k + 16, e)); } catch { return null; } };
+  const walk = (o, f) => { if (!o || typeof o !== 'object') return; if (Array.isArray(o)) { o.forEach((x) => walk(x, f)); return; } f(o); for (const k in o) walk(o[k], f); };
+  try {
+    let id = ref;
+    if (/^https?:/i.test(ref)) {
+      const u = new URL(ref); id = u.searchParams.get('list') || '';
+      if (!id) { const h0 = await getPage(ref); const mm = h0.match(/"playlistId":"(PL[\w-]{10,})"/) || h0.match(/list=(PL[\w-]{10,})/); id = mm ? mm[1] : ''; }
+    }
+    if (!id) throw new Error('معرّف القائمة غير صالح');
+    const html = await getPage('https://www.youtube.com/playlist?list=' + encodeURIComponent(id) + '&hl=ar');
+    const data = initial(html); if (!data) throw new Error('YouTube ما رجّعش القائمة');
+    const key = (html.match(/"INNERTUBE_API_KEY":"([^"]+)"/) || [])[1], ver = (html.match(/"INNERTUBE_CONTEXT_CLIENT_VERSION":"([^"]+)"/) || [])[1] || '2.20240101.00.00';
+    const videos = [], seen = new Set(); let title = '', token = '';
+    const collect = (d) => {
+      token = '';
+      walk(d, (o) => {
+        if (o.playlistVideoRenderer) { const v = o.playlistVideoRenderer, vid = v.videoId; if (vid && !seen.has(vid) && (v.isPlayable !== false)) { seen.add(vid); const t = v.title && (v.title.runs ? v.title.runs.map((x) => x.text).join('') : v.title.simpleText); videos.push({ id: vid, title: t || '' }); } }
+        if (o.playlistMetadataRenderer && !title) title = o.playlistMetadataRenderer.title || '';
+        if (o.continuationItemRenderer && o.continuationItemRenderer.continuationEndpoint) { const t = o.continuationItemRenderer.continuationEndpoint.continuationCommand; if (t && t.token) token = t.token; }
+      });
+    };
+    collect(data);
+    for (let i = 0; token && key && i < 30; i++) {
+      const res = await fetch('https://www.youtube.com/youtubei/v1/browse?key=' + key, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ context: { client: { clientName: 'WEB', clientVersion: ver, hl: 'ar' } }, continuation: token }), signal: AbortSignal.timeout(20000) });
+      const j = await res.json().catch(() => null); if (!j) break; const before = videos.length; collect(j); if (videos.length === before) break;
+    }
+    const r = { id, title, videos };
+    if (videos.length) ytPlCache.set(ref, { t: Date.now(), r });
+    return r;
+  } catch (e) { return { videos: [], error: String(e && e.message || e) }; }
+});
+
+// ===== التحميلات: نحمّلو الحلقة لقرص الجهاز باش تتشاف بلا إنترنت =====
+const dlFs = require('fs');
+const { pathToFileURL } = require('url');
+const dlFolder = () => { const d = path.join(app.getPath('userData'), 'downloads'); dlFs.mkdirSync(d, { recursive: true }); return d; };
+const dlIdx = () => path.join(app.getPath('userData'), 'downloads.json');
+const dlRead = () => { try { return JSON.parse(dlFs.readFileSync(dlIdx(), 'utf8')); } catch { return []; } };
+const dlWrite = (l) => { try { dlFs.writeFileSync(dlIdx(), JSON.stringify(l)); } catch {} };
+const dlJobs = new Map();   // key -> { entry, cancel }
+const dlRefFor = (url) => { try { const h = new URL(url).hostname; return sdRef.get(baseDom(h)) || (Date.now() - sdLastAt < 3 * 3600e3 ? sdLastRef : ''); } catch { return ''; } };
+ipcMain.handle('dl:list', () => {
+  const out = dlRead().filter((e) => { try { return dlFs.existsSync(e.file); } catch { return false; } }).map((e) => ({ ...e, fileUrl: pathToFileURL(e.file).href, posterUrl: e.posterFile && dlFs.existsSync(e.posterFile) ? pathToFileURL(e.posterFile).href : '' }));
+  for (const j of dlJobs.values()) out.unshift({ ...j.entry });
+  return out;
+});
+ipcMain.handle('dl:cancel', (_e, key) => { const j = dlJobs.get(key); if (j) j.cancel(); return true; });
+ipcMain.handle('dl:delete', (_e, key) => {
+  const l = dlRead(), e = l.find((x) => x.key === key);
+  if (e) { try { dlFs.unlinkSync(e.file); } catch {} try { e.posterFile && dlFs.unlinkSync(e.posterFile); } catch {} dlWrite(l.filter((x) => x.key !== key)); }
+  return true;
+});
+ipcMain.handle('dl:start', async (ev, job) => {
+  job = job || {};
+  const key = String(job.animeId) + ':' + String(job.num);
+  if (dlJobs.has(key)) return { ok: false, error: 'التحميل جاري' };
+  if (dlRead().some((x) => x.key === key && dlFs.existsSync(x.file))) return { ok: false, error: 'هذه الحلقة محمّلة من قبل' };
+  const url = String(job.url || ''); if (!/^https?:\/\//i.test(url)) return { ok: false, error: 'رابط غير صالح' };
+  const safe = (t) => String(t || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'anime';
+  const file = path.join(dlFolder(), safe(job.name) + ' - ' + safe(job.num) + ' - ' + Date.now().toString(36) + '.mp4');
+  // نحفظو البوستر فـ الجهاز باش يبان حتى بلا إنترنت
+  let posterFile = '';
+  try {
+    const pf = path.join(dlFolder(), 'p-' + require('crypto').createHash('md5').update(key).digest('hex').slice(0, 10) + '.jpg');
+    const grab = async (u) => { const o = (() => { try { return new URL(u).origin + '/'; } catch { return ''; } })(); const r = await fetch(u, { headers: { 'User-Agent': UA, Referer: o }, signal: AbortSignal.timeout(8000) }); if (!r.ok) return false; const buf = Buffer.from(await r.arrayBuffer()); if (buf.length < 800) return false; dlFs.writeFileSync(pf, buf); return true; };
+    let ok = false;
+    if (/^https?:/i.test(job.poster || '')) ok = await grab(job.poster).catch(() => false);
+    if (!ok) { const u = await coverFor(job.name); if (u) ok = await grab(u).catch(() => false); }
+    if (ok) posterFile = pf;
+  } catch {}
+  const entry = { key, animeId: job.animeId, name: job.name || '', poster: job.poster || '', posterFile, posterUrl: posterFile ? pathToFileURL(posterFile).href : '', num: String(job.num), file, size: 0, t: Date.now(), status: 'downloading', pct: 0 };
+  let cancelled = false, ctrl = new AbortController(), proc = null;
+  const send = (extra) => { Object.assign(entry, extra || {}); try { ev.sender.send('dl:progress', { ...entry }); } catch {} };
+  dlJobs.set(key, { entry, cancel: () => { cancelled = true; try { ctrl.abort(); } catch {} try { proc && proc.kill(); } catch {} } });
+  (async () => {
+    try {
+      const ref = dlRefFor(url), headers = { 'User-Agent': UA }; if (ref) { headers['Referer'] = ref; headers['Origin'] = new URL(ref).origin; }
+      if (/\.m3u8(\?|$)/i.test(url) || job.type === 'hls') {
+        await new Promise((resolve, reject) => {
+          const args = ['-y', '-user_agent', UA]; if (ref) args.push('-headers', 'Referer: ' + ref + '\r\n'); args.push('-i', url, '-c', 'copy', file);
+          proc = spawn(ffmpegBin(), args, { windowsHide: true }); let dur = 0, buf = '';
+          const tsec = (h, m, sec) => (+h) * 3600 + (+m) * 60 + parseFloat(sec);
+          proc.stderr.on('data', (d) => {
+            buf = (buf + d.toString()).slice(-2000);
+            const D = buf.match(/Duration:\s*(\d+):(\d+):([\d.]+)/); if (D && !dur) dur = tsec(D[1], D[2], D[3]);
+            const all = [...buf.matchAll(/time=(\d+):(\d+):([\d.]+)/g)], T = all.length ? all[all.length - 1] : null;
+            if (T && dur) send({ pct: Math.min(99, Math.round(tsec(T[1], T[2], T[3]) / dur * 100)) });
+          });
+          proc.on('error', reject);
+          proc.on('close', (code) => (code === 0 ? resolve() : reject(new Error(cancelled ? 'cancelled' : 'ffmpeg ' + code))));
+        });
+      } else {
+        const res = await fetch(url, { headers, signal: ctrl.signal, redirect: 'follow' });
+        if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+        if (/text\/html/i.test(res.headers.get('content-type') || '')) throw new Error('أرجع السيرفر صفحة بدل الفيديو');
+        const total = Number(res.headers.get('content-length')) || 0, out = dlFs.createWriteStream(file); let got = 0, last = 0;
+        try {
+          for await (const chunk of res.body) {
+            if (!out.write(chunk)) await new Promise((r) => out.once('drain', r));
+            got += chunk.length;
+            if (Date.now() - last > 400) { last = Date.now(); send({ got, total, pct: total ? Math.round(got / total * 100) : 0 }); }
+          }
+        } finally { await new Promise((r) => out.end(r)); }
+      }
+      const size = dlFs.statSync(file).size;
+      if (size < 200 * 1024) throw new Error('الملف المحمّل صغير جداً');
+      dlWrite([...dlRead().filter((x) => x.key !== key), { key, animeId: entry.animeId, name: entry.name, poster: entry.poster, posterFile: entry.posterFile, num: entry.num, file, size, t: Date.now(), status: 'done' }]);
+      dlJobs.delete(key); send({ status: 'done', pct: 100, size });
+    } catch (err) {
+      try { dlFs.unlinkSync(file); } catch {}
+      dlJobs.delete(key); send({ status: cancelled ? 'cancelled' : 'error', error: String((err && err.message) || err) });
+    }
+  })();
+  return { ok: true, key };
+});
+
+// ===== Discord Rich Presence =====
+let discord; try { discord = require('./discord'); } catch (e) { console.error('discord.js:', e.message); discord = { connect() {}, set() {}, setEnabled() {}, stop() {} }; }   // إذا الملف فيه مشكل، التطبيق يبقى يخدم بلا Presence
+ipcMain.handle('rpc:set', (_e, a) => { try { discord.set(a); } catch {} return true; });
+ipcMain.handle('rpc:enable', (_e, on) => { try { discord.setEnabled(on); } catch {} return true; });
+
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 else {
   app.on('second-instance', showMain);
   app.on('before-quit', () => { quitting = true; });
-  app.whenReady().then(() => { makeTray(); createWindow(); });
+  app.on('web-contents-created', (_e, c) => {   // نمنعو نوافذ الإعلانات المنبثقة ديال السيرفرات
+    c.setWindowOpenHandler(() => ({ action: 'deny' }));
+  });
+  app.whenReady().then(() => { setupMangaImages(); setupSdHeaders(); makeTray(); createWindow(); discord.connect(); });
 }
 app.on('window-all-closed', () => { stopTorrent(); stopTranscode(); app.quit(); });
-app.on('will-quit', () => { stopTorrent(); stopTranscode(); });
+app.on('will-quit', () => { stopTorrent(); stopTranscode(); try { discord.stop(); } catch {} });

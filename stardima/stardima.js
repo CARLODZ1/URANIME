@@ -259,6 +259,7 @@ async function getCatalog({ search, type, skip, limit } = {}) {
   const startGlobal = (firstPage - 1) * PAGE_SIZE;
   const pageNos = [];
   for (let p = firstPage; p <= lastPage; p++) pageNos.push(p);
+  let lastErr = null;
   const results = await Promise.all(pageNos.map(async (p) => {
     let vids = pageCacheGet(ep, p);
     if (!vids) {
@@ -266,10 +267,11 @@ async function getCatalog({ search, type, skip, limit } = {}) {
         const data = await getJson(ep + '?page=' + p, BASE + ep);
         vids = (data && data.videos) || [];
         pageCacheSet(ep, p, vids);
-      } catch (e) { vids = []; }
+      } catch (e) { vids = []; lastErr = e; }
     }
     return vids;
   }));
+  if (lastErr && results.every((v) => !v.length)) throw lastErr;
   const concat = [];
   for (const vids of results) for (const v of vids) concat.push(videoToItem(v, t));
   return concat.slice(skip - startGlobal, skip - startGlobal + limit);

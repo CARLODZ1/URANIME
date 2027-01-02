@@ -1,5 +1,5 @@
 // كاش البوسترات: من الكاش أولاً، وإلا من النت ونخزنوها
-const CACHE = 'posters-v1', MAX = 300;
+const CACHE = 'posters-v1', MAX = 5000;
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 const trim = async (c) => { const k = await c.keys(); await Promise.all(k.slice(0, Math.max(0, k.length - MAX)).map((r) => c.delete(r))); };

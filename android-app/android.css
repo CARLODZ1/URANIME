@@ -106,7 +106,7 @@ html.android .tabs button.on{box-shadow:inset 0 -3px 0 #6c4dff}
 html.android .eps{display:flex!important;flex-direction:column;gap:10px}
 html.android .eps button{width:100%;min-height:62px;text-align:start;border-radius:12px!important;clip-path:none!important;background:#17122e!important;padding:0 16px}
 html.android .eps button.on{box-shadow:inset 0 0 0 2px #6c4dff}
-#usplash{position:fixed;inset:0;z-index:200}
+#usplash{position:fixed;inset:0;z-index:200;background:#0d0a26;transition:opacity .4s}
 html.android .hero .hposter{display:block!important}
 html.android .hero .hwrap{position:relative;inset:auto;z-index:2;max-width:none;transform:none}
 html.android header .brand span{letter-spacing:0}
@@ -208,9 +208,87 @@ html.android #view > #ucont{margin-top:0!important}
 html.android #ulib{bottom:calc(88px + var(--sab))}
 
 /* شاشة التحميل: لوغو كيدور */
-#usplash{background:#0d0a26!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px}
-#usplash .uspin{width:165px;height:165px;animation:uspin 1.4s linear infinite}
-#usplash .uword{width:220px}
-@keyframes uspin{to{transform:rotate(360deg)}}
-#usplash .uwait{margin:0;font:700 18px 'Tajawal',sans-serif;color:#c9c6e8}
+#usplash{background:#fff!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+#usplash .ustage{position:relative;width:min(82vw,340px,40vh);aspect-ratio:350/523}
+#usplash .ustage img{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+#usplash .ustage img.on{opacity:1}
+#usplash .uword{width:220px;opacity:0;transform:scale(1.35);transition:opacity .2s,transform .35s cubic-bezier(.2,1.6,.4,1)}
+#usplash.named .uword{opacity:1;transform:none}
+#usplash .uwait{margin:0;font:700 18px 'Tajawal',sans-serif;color:#5b63ff}
 body:has(#pl) #unav{display:none!important}
+
+/* المشغّل يعمّر الشاشة كاملة (بلا النافذة الصغيرة) */
+html.android #pl{background:#000}
+html.android #pl .pbox{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;aspect-ratio:auto;border-radius:0;box-shadow:none}
+html.android #pl #pfs{display:none}
+/* زر التشغيل اللي ف الوسط بلا مربع */
+html.android #pl .pbox #pcn{background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.android #pl .pbox #pcn svg{filter:drop-shadow(0 1px 6px #000c)}
+/* بلا زر التشغيل الجانبي، والوقت ف الوسط */
+html.android #pl .pbox .pbot #pp{display:none!important}
+html.android #pl .pbox .pbot #pt{position:absolute;left:50%;bottom:50px;transform:translateX(-50%);margin:0;line-height:20px;white-space:nowrap;direction:ltr}
+html.android #pl .pbox .pbot #pq{margin-left:auto}
+
+/* عناوين الحلقات من AniList */
+html.android #view .eps.named{display:flex;flex-direction:column;gap:6px}
+html.android #view .eps.named button{display:flex;align-items:center;gap:12px;width:100%;justify-content:flex-start}
+html.android #view .eps.named button[data-title]::after{content:attr(data-title);font-size:13px;opacity:.8;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0;direction:ltr}
+
+/* البحث: الزر صغير باش تبان خانة الكتابة */
+html.android .smin .smgo{width:auto!important;flex:none;min-height:0;height:100%;padding:0 22px!important;margin:0}
+html.android #smq{flex:1 1 0;min-width:0;width:100%}
+
+/* هيرو الإعدادات: نصف صورة وراسها خارج المستطيل */
+html.android .appcard{position:relative;overflow:visible!important;clip-path:none!important;height:200px!important;margin-top:84px!important;background:linear-gradient(120deg,#6c4dff,#1b1242)!important;border-radius:18px!important}
+html.android .appcard::before{display:none!important}
+html.android .appcard::after{content:""!important;display:block!important;position:absolute!important;inset:auto auto 0 -8px!important;width:195px!important;height:270px!important;background:url(assets/hero-cut.png) center bottom/contain no-repeat!important;opacity:1!important;transform:none!important;pointer-events:none}
+html.android .appcard div b{width:128px!important}
+/* الإعدادات: اللوغو فوق كتابة anispeed */
+html.android body:has(#view .appcard) header .brand{display:none!important}
+html.android .appcard div{display:flex!important;flex-direction:column;align-items:center;gap:0}
+html.android .appcard div::before{content:"";width:132px;height:132px;background:url(assets/logo.png) center/contain no-repeat;filter:brightness(0) invert(1)}
+/* الإعدادات: العنوان والهيرو لفوق */
+html.android body:has(#view .appcard) main{padding-top:calc(6px + var(--sat))!important}
+html.android .appcard{margin-top:76px!important}
+html.android:not(#_) body:has(#view .appcard) header{display:none!important}
+/* الإعدادات: أيقونات بلا مربعات */
+html.android:not(#_) .stg .sr .ti{background:none!important;border:0!important;box-shadow:none!important;clip-path:none!important}
+html.android:not(#_) .stg .sr:active .ti{color:var(--ac)}
+/* قائمة الضغط المطول على الرئيسية */
+#uhm{position:fixed;z-index:90;right:10px;bottom:calc(92px + var(--sab));width:190px;display:flex;flex-direction:column;background:#171236;border:1px solid #ffffff26;border-radius:16px;overflow:hidden;box-shadow:0 10px 30px #000a}
+#uhm[hidden]{display:none}
+#uhm button{background:none;border:0;border-bottom:1px solid #ffffff14;color:#fff;font-size:15px;padding:15px 18px;text-align:right;direction:rtl}
+#uhm button:last-child{border:0}
+#unav button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* الرئيسية: بلا «آخر الحلقات» وأزرار الأقسام */
+html.android #view #rail,html.android #view #ucats{display:none!important}
+#uhm button[hidden],#uhg[hidden]{display:none}
+#uhg{display:flex;flex-direction:column;max-height:55vh;overflow-y:auto}
+#uhg button{flex:none}
+
+/* ===== تفاعل وسلاسة ===== */
+html.android #view{scroll-behavior:smooth;overscroll-behavior:contain}
+html.android #ucont .t,html.android #ucats .t{overscroll-behavior-x:contain;scroll-snap-type:x proximity}
+html.android #ucont .t>button,html.android #ucats .t>button{scroll-snap-align:start}
+html.android .card,html.android button{transition:transform .18s cubic-bezier(.2,.8,.3,1),opacity .18s,background-color .18s}
+html.android .card:active{transform:scale(.95);opacity:.85}
+html.android button:active{transform:scale(.94)}
+@media(prefers-reduced-motion:reduce){html.android #view{scroll-behavior:auto}html.android .card,html.android button{transition:none}}
+
+/* ===== صفحة البحث ===== */
+html.android #sm .utitle{margin:0 0 14px;text-align:center;font-size:24px;color:#fff}
+html.android #usr .ugen{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-bottom:20px}
+html.android #usr .ugen button{justify-content:center;min-height:52px;background:#17122e;border:1px solid #7b61ff55;text-align:center}
+#usr[hidden]{display:none}
+html.android #sm #smgo,html.android #sm #smpanel{display:none!important}
+html.android #ugrid{padding:14px 0 20px;text-align:center}
+html.android #ugrid .star{display:none!important}
+
+/* ===== ضغطة مطولة على الرئيسية: الشريط السفلي يكبر ===== */
+html.android #uhm{left:0;right:0;width:auto;bottom:calc(var(--navh,84px) - 1px);display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px 14px;background:#120d2ef5;border:0;border-top:1px solid #7b61ff88;box-shadow:0 -14px 34px #000a;direction:rtl;animation:ugrow .32s cubic-bezier(.2,.9,.3,1.15)}
+html.android #uhm[hidden],html.android #uhg[hidden],html.android #uhm button[hidden]{display:none}
+html.android #uhm button,html.android #uhm button:last-child{min-height:58px;padding:0 10px;text-align:center;background:#1d1742;border:1px solid #ffffff1f}
+html.android #uhg{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-height:46vh;overflow-y:auto}
+html.android #uhg button{min-height:46px!important;font-size:13px}
+@keyframes ugrow{from{clip-path:inset(100% 0 0 0);transform:translateY(24px)}to{clip-path:inset(0);transform:none}}
+@media(prefers-reduced-motion:reduce){html.android #uhm{animation:none}}

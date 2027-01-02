@@ -25,12 +25,15 @@ html.android .grid{grid-template-columns:repeat(3,1fr)!important;gap:8px!importa
 .nf-t{margin:6px 0 10px;font-size:17px;color:#fff}
 .nf-row{display:flex;gap:28px;overflow-x:auto;padding:0 22px 14px 4px}
 .nf-row div{position:relative;flex:0 0 112px;height:164px;border-radius:8px;background:center/cover}
-.nf-row b{position:absolute;right:-20px;bottom:-10px;font-size:64px;line-height:1;color:#0b0b0f;-webkit-text-stroke:2px #6c63ff}
+.nf-row b{position:absolute;right:-20px;bottom:-10px;font-size:64px;line-height:1;color:#fff;text-shadow:0 2px 8px #000c}
 html.android header .sb,html.android header .sb::before,html.android header .sb::after,html.android header .sb input{clip-path:none!important;border-radius:4px!important}
 html.android header .sb::before,html.android header .sb::after{display:none!important}
 html.android header .sb{background:#1a1a22!important;border:1px solid #6c63ff!important;box-shadow:none!important;height:40px;overflow:hidden}
 html.android header .sb input{background:transparent!important;border:0!important;box-shadow:none!important;height:100%}
-html.android header .brand img.logo{height:48px!important;width:48px!important}
+html.android header .brand img.logo{height:76px!important;width:76px!important}
+/* بلا فراغ فوق: الهيرو كيطلع تحت اللوغو */
+html.android body:has(#view .nf-hero) main{padding-top:0!important}
+html.android .nf-hero{height:calc(56vh + 64px + var(--sat))}
 `;
 document.head.appendChild(st);
 const view = document.getElementById('view');
@@ -50,7 +53,7 @@ function draw() {
   const bg = c => `url("${c.querySelector('img').src.replace(/"/g, '%22')}")`;
   const hero = box.firstChild, f = list[0];
   hero.style.backgroundImage = bg(f);
-  hero.querySelector('h2').textContent = f.querySelector('img').alt || f.innerText.trim().split('\n').pop();
+  const h2 = hero.querySelector('h2'); h2.dir = 'auto'; h2.textContent = f.querySelector('p')?.textContent.trim() || '';
   hero.querySelector('button').onclick = () => open(f.dataset.id);
   list.forEach((c, i) => {
     const d = document.createElement('div');

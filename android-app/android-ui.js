@@ -6,13 +6,29 @@
   d.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:absolute"><linearGradient id="ug" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#a855f7"/><stop offset="1" stop-color="#5b63ff"/></linearGradient></svg>');
   const esc_ = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const sp = el('div', 'usplash'); d.body.appendChild(sp);
-  // اللوغو كيدور حتى يبانو الأنميات (وإلا تعطل النت: كيتحيد من بعد 15 ثانية)
-  sp.innerHTML = '<img class="uspin" src="assets/logo.png" alt=""><img class="uword" src="assets/wordmark.png" alt=""><p class="uwait" dir="rtl">انتظر قليلاً من فضلك</p>';
-  const born = Date.now();
+  // انترو: الفتاة تضرب اللوغو، ومبعد تتحيد كي يبانو الأنميات (وإلا من بعد 15 ثانية)
+  sp.innerHTML = '<div class="ustage">' + [1, 2, 3, 4].map((n) => `<img src="assets/intro${n}.webp" alt="">`).join('') + '</div><img class="uword" src="assets/wordmark-color.png" alt="ANISPEED"><p class="uwait" dir="rtl">انتظر قليلاً من فضلك</p>';
+  const stage = sp.querySelector('.ustage'), frames = [...stage.children];
+  const show = (n) => frames.forEach((f, i) => f.classList.toggle('on', i === n));
+  const hit = (power) => stage.animate([{ transform: 'none' }, { transform: `translateY(${power}px) rotate(1.5deg)` }, { transform: `translateY(${-power / 2}px) rotate(-1deg)` }, { transform: 'none' }], { duration: 240, easing: 'ease-out' });
+  // [الصورة، المدة بالميلي ثانية، قوة الضربة]
+  const steps = [[0, 320], [1, 200], [2, 320, 8], [1, 160], [0, 300], [1, 130], [3, 900, 16]];
+  let born = Date.now(), timer;
+  const kick = (k) => {
+    const [n, ms, power] = steps[k % steps.length];
+    show(n); if (power) hit(power);
+    if (k === steps.length - 1) sp.classList.add('named');
+    timer = setTimeout(() => kick(k + 1), ms);
+  };
+  show(0);
+  Promise.allSettled(frames.map((f) => f.decode())).then(() => {
+    born = Date.now();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) sp.classList.add('named'); else kick(0);
+  });
   const wait = setInterval(() => {
-    const ready = d.querySelector('#view .card') && Date.now() - born > 800;
+    const ready = d.querySelector('#view .card') && Date.now() - born > 2800;
     if (!ready && Date.now() - born < 15000) return;
-    clearInterval(wait); sp.style.opacity = 0; setTimeout(() => sp.remove(), 400);
+    clearInterval(wait); sp.style.opacity = 0; setTimeout(() => { clearTimeout(timer); sp.remove(); }, 400);
   }, 150);
 
   const top = (label, path, fn) => { const b = el('button', ''); b.className = 'uib'; b.title = label; b.innerHTML = ic(path); b.onclick = fn; q('header').appendChild(b); };
@@ -43,10 +59,37 @@
     const inp = q('#smq'), recent = store.get('asq', []);
     const list = (AF.list || []).filter((m) => m.poster).slice(0, 5);
     const box = el('div', 'usr', (recent.length ? '<h3>بحثت مؤخراً</h3>' + recent.map((t) => `<button data-q="${esc_(t)}">↺ ${esc_(t)}</button>`).join('') : '')
-      + (list.length ? '<h3>آخر الإضافات</h3>' + list.map((m, i) => `<button data-id="${esc_(m.id)}"><b>${i + 1}</b><img src="${esc_(m.poster)}" alt="">${esc_(m.name)}</button>`).join('') : ''));
+      + (list.length ? '<h3>آخر الإضافات</h3>' + list.map((m, i) => `<button data-id="${esc_(m.id)}"><b>${i + 1}</b><img src="${esc_(m.poster)}" alt=""><span dir="auto">${esc_(m.name)}</span></button>`).join('') : ''));
     box.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => { inp.value = b.dataset.q; inp.dispatchEvent(new Event('input')); }));
     box.querySelectorAll('[data-id]').forEach((b) => (b.onclick = () => { closeSearch(); openMeta('ar', b.dataset.id); }));
+    q('.smbox').prepend(el('h2', 'utitle', 'البحث'));
+    box.insertAdjacentHTML('beforeend', '<h3>تصفح حسب النوع</h3><div class="ugen">' + AR_GENRES.map(([n]) => `<button type="button" data-g="${esc_(n)}">${esc_(n)}</button>`).join('') + '</div>');
+    box.querySelectorAll('[data-g]').forEach((b) => (b.onclick = () => {   // نفس فلترة «أنواع» تاع الرئيسية
+      const pick = [...d.querySelectorAll('#uhg button')].find((x) => x.textContent === b.dataset.g);
+      if (!pick) return;
+      closeSearch(); [...nav.children].forEach((x, i) => x.classList.toggle('on', i === 0)); pick.click();
+    }));
     q('.smbox').appendChild(box);
+    // فلترة مباشرة: كل حرف تكتبو يبانو الأنميات اللي فيهم (المحمّلين + نتائج المصدر)
+    const grid = el('div', 'ugrid'); q('.smbox').appendChild(grid);
+    let tick = 0, wait;
+    const filter = () => {
+      const text = inp.value.trim().toLowerCase(), key = normT(text) || text, now = ++tick;
+      clearTimeout(wait);
+      if (!text) { grid.innerHTML = ''; return; }
+      let extra = [];
+      const paint = (final) => {
+        const found = dedupe([...(AF.list || []), ...arCache.values(), ...extra].filter((m) => String(m.name).toLowerCase().includes(text) || keysOf(m).some((k) => k.includes(key))), newSeen()).slice(0, 90);
+        grid.innerHTML = found.length ? '<div class="grid">' + found.map(arCard).join('') + '</div>' : `<p class="mute">${final ? 'لا توجد نتائج' : 'جارٍ البحث…'}</p>`;
+        grid.querySelectorAll('.card').forEach((c) => (c.onclick = () => { save(); closeSearch(); openMeta('ar', c.dataset.id); }));
+      };
+      paint(false);
+      wait = setTimeout(async () => { try { extra = await smSearch(text); } catch {} if (now === tick && q('#sm')) paint(true); }, 300);
+    };
+    inp.oninput = filter;
+    inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); inp.blur(); } };
+    q('#smx').onclick = () => { inp.value = ''; q('#smx').classList.add('hide'); box.hidden = false; filter(); inp.focus(); };
+    inp.addEventListener('input', () => q('#smx').classList.toggle('hide', !inp.value));
     const save = () => { const t = inp.value.trim(); if (t) store.set('asq', [t, ...store.get('asq', []).filter((x) => x !== t)].slice(0, 3)); };
     inp.addEventListener('input', () => (box.hidden = !!inp.value.trim()));
     inp.addEventListener('keydown', (e) => e.key === 'Enter' && save(), true);
@@ -57,7 +100,40 @@
     b.innerHTML = '<svg class="uplay" width="18" height="18" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span>شاهد الآن</span>';
   });
   const CATS = [['آخر الحلقات', 'latest', 'SERIES'], ['أفلام أنمي', 'latest', 'MOVIE'], ['مسلسلات أنمي', 'POPULARITY', 'SERIES'], ['مدبلج', 'DUB', 'SERIES'], ['أنواع']];
-  let tab = 0;
+  let tab = 2;   // الرئيسية = مسلسلات أنمي
+  let want = 2, wantGenre = '';
+  const setCat = (i) => { tab = i; AF.sec = CATS[i][1]; AF.type = CATS[i][2]; AF.genre = ''; };
+  setCat(2);
+  q('#nHome').onclick = () => { q('#q').value = ''; setCat(want); AF.genre = wantGenre; loadCatalog(); };
+  if (q('#agrid')) arMore(true);
+  {   // ضغط مطول على «الرئيسية»: قائمة صغيرة
+    const home = q('#unav button'), menu = el('div', 'uhm');
+    menu.hidden = true; d.body.appendChild(menu);
+    let timer, held = false;
+    [['آخر الحلقات', 0], ['أفلام أنمي', 1], ['أنمي مدبلج', 3]].forEach(([n, i]) => {
+      const b = d.createElement('button'); b.type = 'button'; b.textContent = n;
+      b.onclick = () => { menu.hidden = true; want = i; try { home.onclick(); } finally { want = 2; } };
+      menu.appendChild(b);
+    });
+    const main = [...menu.children], gl = el('div', 'uhg');
+    gl.hidden = true;
+    const kinds = d.createElement('button'); kinds.type = 'button'; kinds.textContent = 'أنواع';
+    const view1 = (genres) => { [...main, kinds].forEach((x) => (x.hidden = genres)); gl.hidden = !genres; };
+    kinds.onclick = () => view1(true);
+    AR_GENRES.forEach(([n, v]) => {
+      const b = d.createElement('button'); b.type = 'button'; b.textContent = n;
+      b.onclick = () => { menu.hidden = true; wantGenre = v; try { home.onclick(); } finally { wantGenre = ''; } };
+      gl.appendChild(b);
+    });
+    menu.append(kinds, gl);
+    const stop = () => clearTimeout(timer);
+    home.addEventListener('pointerdown', () => { held = false; stop(); timer = setTimeout(() => { held = true; view1(false); menu.hidden = false; navigator.vibrate?.(20); }, 500); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((e) => home.addEventListener(e, stop));
+    home.addEventListener('contextmenu', (e) => e.preventDefault());
+    const tap = home.onclick;
+    home.onclick = (e) => { if (e && held) { held = false; return; } menu.hidden = true; tap.call(home, e); };
+    d.addEventListener('pointerdown', (e) => { if (!menu.contains(e.target) && !home.contains(e.target)) menu.hidden = true; }, true);
+  }
   const chip = (box, text, on, fn) => { const b = d.createElement('button'); b.type = 'button'; b.textContent = text; if (on) b.className = 'on'; b.onclick = () => fn(b); box.appendChild(b); };
   const only = (box, b) => [...box.children].forEach((x) => x.classList.toggle('on', x === b));
   const cats = () => {   // أقسام الرئيسية تحت الهيرو
@@ -252,4 +328,58 @@
       if (i < 12) { img.loading = 'eager'; img.fetchPriority = 'high'; }
     });
   }).observe(document.body, { childList: true, subtree: true });
+})();
+
+/* «عن التطبيق» يفتح الكارط ديريكت: المعلومات تبان مرة وحدة برك */
+document.addEventListener('click', (e) => {
+  if (!e.target.closest?.('#view .stg [data-t="ab"]')) return;
+  e.preventDefault(); e.stopPropagation(); showAbout();
+}, true);
+
+// تفاعل: دخول ناعم للصفحات، ولمسة ثانية على نفس التبويب تطلعك للفوق
+(() => {
+  const view = document.querySelector('#view'), nav = document.querySelector('#unav');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  new MutationObserver((list) => {
+    if (calm.matches || !list.some((m) => [...m.addedNodes].some((n) => n.matches?.('.sec, .hero, .detail, .stg, .grid, h3')))) return;
+    view.animate([{ opacity: .25 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+  }).observe(view, { childList: true });
+  nav.addEventListener('click', (e) => {
+    if (!e.target.closest('button')?.classList.contains('on')) return;
+    const behavior = calm.matches ? 'auto' : 'smooth';
+    view.scrollTo({ top: 0, behavior }); window.scrollTo({ top: 0, behavior });
+  }, true);
+})();
+
+// الأيقونات تتحرك عند الضغط: كل تبويب عندو حركتو
+(() => {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const t = (...list) => list.map((transform) => ({ transform }));
+  const nav = [
+    t('none', 'scale(.6) rotate(-90deg)', 'scale(1.25) rotate(8deg)', 'none'),                      // الرئيسية: دوران
+    t('none', 'translate(-4px,-3px) rotate(-20deg)', 'translate(4px,2px) rotate(20deg)', 'none'),   // البحث: العدسة تفتش
+    t('none', 'translateY(-9px) scale(1.1,.9)', 'translateY(2px) scale(1.15,.85)', 'none'),         // المكتبة: قفزة
+    t('none', 'rotate(-25deg)', 'rotate(20deg)', 'rotate(-10deg)', 'none')                          // الإعدادات: هزة
+  ];
+  const pop = t('none', 'scale(.7)', 'scale(1.3) rotate(-8deg)', 'none');
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button, .sr');
+    const icon = b?.querySelector('svg');
+    if (!icon || calm.matches || b.closest('#pl')) return;
+    const i = b.parentElement.id === 'unav' ? [...b.parentElement.children].indexOf(b) : -1;
+    icon.animate(nav[i] || pop, { duration: 450, easing: 'cubic-bezier(.3,1.4,.5,1)' });
+  }, true);
+})();
+
+// ارتفاع الشريط السفلي، باش اللوحة تلصق فيه بالضبط
+(() => {
+  const nav = document.querySelector('#unav');
+  const fit = () => document.documentElement.style.setProperty('--navh', nav.offsetHeight + 'px');
+  fit(); new ResizeObserver(fit).observe(nav);
+})();
+
+// الإشعارات والتطبيق مغلوق: نبعتو للجزء الأصلي رابط المصدر الخدام
+(() => {
+  const push = () => { if (window.AniNews && WIT) window.AniNews.save(String(WIT), !!notifyOn); };
+  setInterval(push, 5000); document.addEventListener('change', () => setTimeout(push, 100));
 })();

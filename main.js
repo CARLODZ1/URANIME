@@ -344,6 +344,12 @@ ipcMain.handle('translate', async (_e, text) => {
   return j[0].map((x) => x[0]).join('');
 });
 
+// AniList: طلب GraphQL عام (المعلومات والبوسترات وبرنامج اليوم)
+ipcMain.handle('anilist:query', async (_e, query, variables) => {
+  const r = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query, variables }), signal: AbortSignal.timeout(12000) });
+  if (!r.ok) throw new Error('AniList HTTP ' + r.status);
+  return (await r.json()).data;
+});
 // AniList: عدد الحلقات المعروضة (GraphQL)
 ipcMain.handle('anilist:info', async (_e, title) => {
   const query = 'query($s:String){Page(perPage:6){media(search:$s,type:ANIME,sort:SEARCH_MATCH){id format status episodes title{romaji english native} synonyms nextAiringEpisode{episode airingAt}}}}';

@@ -48,7 +48,9 @@ async function nativeFetch(input, init = {}) {
   const racers = [req];
   if (sig) racers.push(new Promise((_r, rj) => sig.addEventListener('abort', () => rj(new DOMException('Aborted', 'AbortError')), { once: true })));
   const r = await Promise.race(racers);
-  const bytes = typeof r.data === 'string' ? b64ToBytes(r.data) : new TextEncoder().encode(r.data == null ? '' : JSON.stringify(r.data));
+  // فحالة الخطأ (4xx/5xx) أندرويد كيرجع نص عادي ماشي base64
+  const dec = (s) => { if (r.status < 400) { try { return b64ToBytes(s); } catch {} } return new TextEncoder().encode(s); };
+  const bytes = typeof r.data === 'string' ? dec(r.data) : new TextEncoder().encode(r.data == null ? '' : JSON.stringify(r.data));
   return new NResponse(r.status, r.headers || {}, bytes, r.url || url);
 }
 module.exports = { nativeFetch };

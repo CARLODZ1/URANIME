@@ -3,6 +3,7 @@ contextBridge.exposeInMainWorld('api', {
   get: (url) => ipcRenderer.invoke('addon:get', url),
   text: (url) => ipcRenderer.invoke('addon:text', url),
   translate: (t) => ipcRenderer.invoke('translate', t),
+  alQuery: (q, v) => ipcRenderer.invoke('anilist:query', q, v),
   anilist: (title) => ipcRenderer.invoke('anilist:info', title),
   bg: (o) => ipcRenderer.invoke('bg:set', o),
   onHidden: (cb) => ipcRenderer.on('app:hidden', () => cb()),
